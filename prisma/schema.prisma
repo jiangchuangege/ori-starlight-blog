@@ -1,0 +1,595 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-1.1.x", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String           @id @default(cuid())
+  username      String           @unique
+  email         String           @unique
+  passwordHash  String
+  role          String           @default("editor")
+  status        String           @default("active")
+  avatar        String?
+  lastLoginAt   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  deletedAt     DateTime?
+  posts         Post[]
+  media         Media[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
+  favorites     Favorite[]
+  histories     ReadingHistory[]
+  bio           String           @default("")
+  socialLinks   String           @default("{}")
+
+  @@index([status, deletedAt])
+}
+
+model Post {
+  id             String           @id @default(cuid())
+  title          String
+  slug           String           @unique
+  excerpt        String           @default("")
+  content        String
+  cover          String?
+  status         String           @default("draft")
+  publishedAt    DateTime?
+  scheduledAt    DateTime?
+  unpublishAt    DateTime?
+  visibility     String           @default("public")
+  allowComments  Boolean          @default(true)
+  allowLikes     Boolean          @default(true)
+  reviewStatus   String           @default("approved")
+  reviewNote     String           @default("")
+  submittedAt    DateTime?
+  reviewedAt     DateTime?
+  reviewedById   String?
+  copyright      String           @default("original")
+  license        String           @default("all-rights-reserved")
+  sourceUrl      String?
+  seriesId       String?
+  seriesOrder    Int              @default(0)
+  translationKey String?
+  pinned         Boolean          @default(false)
+  views          Int              @default(0)
+  likes          Int              @default(0)
+  readingTime    Int              @default(1)
+  seoTitle       String?
+  seoDescription String?
+  language       String           @default("zh-CN")
+  version        Int              @default(1)
+  categoryId     String?
+  authorId       String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  deletedAt      DateTime?
+  category       Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author         User             @relation(fields: [authorId], references: [id])
+  tags           PostTag[]
+  comments       Comment[]
+  versions       PostVersion[]
+  postLikes      PostLike[]
+  series         Series?          @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  redirects      PostRedirect[]
+  attachments    Attachment[]
+  galleries      PostGallery[]
+  favorites      Favorite[]
+  histories      ReadingHistory[]
+  shares         ShareEvent[]
+  access         PostAccess?
+  lock           PostLock?
+
+  @@index([status, publishedAt, deletedAt])
+  @@index([categoryId, status])
+  @@index([authorId])
+  @@index([pinned, publishedAt])
+  @@index([seriesId, seriesOrder])
+  @@index([visibility, status])
+  @@index([unpublishAt])
+}
+
+model PostVersion {
+  id        String   @id @default(cuid())
+  postId    String
+  title     String
+  content   String
+  excerpt   String
+  version   Int
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, version])
+  @@index([postId, createdAt])
+}
+
+model Tag {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String    @default("")
+  count       Int       @default(0)
+  sort        Int       @default(0)
+  seoAlias    String?
+  createdAt   DateTime  @default(now())
+  posts       PostTag[]
+
+  @@index([count, sort])
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  slug        String     @unique
+  parentId    String?
+  sort        Int        @default(0)
+  description String     @default("")
+  seoAlias    String?
+  createdAt   DateTime   @default(now())
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree")
+  posts       Post[]
+
+  @@index([parentId, sort])
+}
+
+model PostTag {
+  postId String
+  tagId  String
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@index([tagId])
+}
+
+model Comment {
+  id         String        @id @default(cuid())
+  postId     String
+  parentId   String?
+  nickname   String
+  email      String
+  website    String?
+  content    String
+  status     String        @default("pending")
+  likes      Int           @default(0)
+  reviewNote String        @default("")
+  mentions   String        @default("[]")
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  deletedAt  DateTime?
+  post       Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent     Comment?      @relation("CommentTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children   Comment[]     @relation("CommentTree")
+  votes      CommentVote[]
+
+  @@index([postId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([parentId])
+}
+
+model PostLike {
+  id          String   @id @default(cuid())
+  postId      String
+  fingerprint String
+  createdAt   DateTime @default(now())
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, fingerprint])
+  @@index([createdAt])
+}
+
+model Media {
+  id           String    @id @default(cuid())
+  filename     String    @unique
+  originalName String
+  mimeType     String
+  size         Int
+  url          String
+  thumbnail    String?
+  type         String
+  checksum     String?
+  groupName    String    @default("default")
+  width        Int?
+  height       Int?
+  duration     Int?
+  variants     String    @default("{}")
+  uploadedById String?
+  createdAt    DateTime  @default(now())
+  deletedAt    DateTime?
+  uploadedBy   User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([type, createdAt, deletedAt])
+  @@index([checksum])
+}
+
+model Music {
+  id        String    @id @default(cuid())
+  name      String
+  artist    String    @default("Unknown")
+  album     String    @default("")
+  cover     String?
+  src       String
+  lyrics    String    @default("")
+  sort      Int       @default(0)
+  enabled   Boolean   @default(true)
+  playCount Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([enabled, sort, deletedAt])
+}
+
+model Setting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  group       String   @default("general")
+  description String   @default("")
+  isPublic    Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@index([group, isPublic])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  targetType String
+  targetId   String?
+  detail     String   @default("{}")
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt, action])
+  @@index([userId, createdAt])
+  @@index([targetType, targetId])
+}
+
+model FriendLink {
+  id          String    @id @default(cuid())
+  name        String
+  url         String
+  avatar      String?
+  description String    @default("")
+  category    String    @default("friends")
+  status      String    @default("pending")
+  sort        Int       @default(0)
+  email       String?
+  lastCheckAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, sort])
+}
+
+model GuestMessage {
+  id        String         @id @default(cuid())
+  parentId  String?
+  nickname  String
+  email     String
+  content   String
+  status    String         @default("pending")
+  ip        String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  deletedAt DateTime?
+  parent    GuestMessage?  @relation("MessageTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  GuestMessage[] @relation("MessageTree")
+
+  @@index([status, createdAt, deletedAt])
+}
+
+model Album {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  description String   @default("")
+  cover       String?
+  sort        Int      @default(0)
+  createdAt   DateTime @default(now())
+  photos      Photo[]
+}
+
+model Photo {
+  id          String   @id @default(cuid())
+  albumId     String?
+  url         String
+  thumbnail   String?
+  title       String   @default("")
+  description String   @default("")
+  sort        Int      @default(0)
+  createdAt   DateTime @default(now())
+  album       Album?   @relation(fields: [albumId], references: [id], onDelete: SetNull)
+
+  @@index([albumId, sort])
+}
+
+model TimelineEvent {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  date        DateTime
+  icon        String   @default("sparkles")
+  color       String   @default("#8b5cf6")
+  type        String   @default("life")
+  sort        Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([date, sort])
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String
+  screenshot  String?
+  techStack   String   @default("[]")
+  url         String?
+  repository  String?
+  status      String   @default("active")
+  sort        Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([status, sort])
+}
+
+model LibraryItem {
+  id        String   @id @default(cuid())
+  kind      String   @default("book")
+  title     String
+  cover     String?
+  rating    Float    @default(0)
+  review    String   @default("")
+  status    String   @default("completed")
+  tags      String   @default("[]")
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([kind, status, sort])
+}
+
+model Recommendation {
+  id        String   @id @default(cuid())
+  title     String
+  url       String
+  reason    String   @default("")
+  category  String   @default("website")
+  enabled   Boolean  @default(true)
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([enabled, category, sort])
+}
+
+model Subscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  status    String   @default("pending")
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String?
+  title     String
+  content   String
+  type      String    @default("system")
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model SearchQuery {
+  id        String   @id @default(cuid())
+  keyword   String
+  results   Int      @default(0)
+  count     Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([keyword])
+  @@index([count, updatedAt])
+}
+
+model VisitEvent {
+  id        String   @id @default(cuid())
+  path      String
+  ipHash    String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt, path])
+}
+
+model Series {
+  id             String    @id @default(cuid())
+  title          String
+  slug           String    @unique
+  description    String    @default("")
+  cover          String?
+  seoTitle       String?
+  seoDescription String?
+  sort           Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+  posts          Post[]
+
+  @@index([sort, deletedAt])
+}
+
+model PostRedirect {
+  id        String   @id @default(cuid())
+  postId    String
+  oldSlug   String   @unique
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+model PostAccess {
+  postId       String   @id
+  passwordHash String
+  updatedAt    DateTime @updatedAt
+  post         Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model PostLock {
+  postId    String   @id
+  userId    String
+  userName  String
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Attachment {
+  id        String   @id @default(cuid())
+  postId    String
+  name      String
+  url       String
+  mimeType  String
+  size      Int
+  downloads Int      @default(0)
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+model PostGallery {
+  id        String   @id @default(cuid())
+  postId    String
+  title     String   @default("")
+  images    String   @default("[]")
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, sort])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([postId, createdAt])
+}
+
+model ReadingHistory {
+  id       String   @id @default(cuid())
+  userId   String
+  postId   String
+  viewedAt DateTime @default(now())
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, viewedAt])
+  @@index([postId, viewedAt])
+}
+
+model ShareEvent {
+  id        String   @id @default(cuid())
+  postId    String
+  channel   String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@index([channel, createdAt])
+}
+
+model CommentVote {
+  id          String   @id @default(cuid())
+  commentId   String
+  fingerprint String
+  createdAt   DateTime @default(now())
+  comment     Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, fingerprint])
+  @@index([createdAt])
+}
+
+model CommentRule {
+  id        String   @id @default(cuid())
+  name      String
+  kind      String   @default("keyword")
+  pattern   String
+  action    String   @default("reject")
+  priority  Int      @default(100)
+  enabled   Boolean  @default(true)
+  hits      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([enabled, priority])
+}
+
+model CommentListEntry {
+  id        String   @id @default(cuid())
+  listType  String
+  kind      String
+  value     String
+  note      String   @default("")
+  enabled   Boolean  @default(true)
+  hits      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([listType, kind, value])
+  @@index([listType, enabled])
+}
+
+model Report {
+  id            String   @id @default(cuid())
+  targetType    String
+  targetId      String
+  reason        String
+  status        String   @default("pending")
+  note          String   @default("")
+  reporterEmail String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+}
+
+model TaskRun {
+  id        String    @id @default(cuid())
+  type      String
+  status    String    @default("queued")
+  detail    String    @default("{}")
+  attempts  Int       @default(0)
+  lockedAt  DateTime?
+  runAt     DateTime  @default(now())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([type, status, runAt])
+}

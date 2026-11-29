@@ -1,0 +1,77 @@
+{
+  "name": "ori-starlight-blog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A production-oriented anime personal blog with Next.js, Prisma and an immersive Ori experience.",
+  "engines": {
+    "node": ">=20.9.0 <25"
+  },
+  "scripts": {
+    "dev": "node scripts/generate-client.mjs && next dev",
+    "build": "node scripts/generate-client.mjs && next build",
+    "build:postgres": "node scripts/generate-client.mjs && next build",
+    "start": "next start -H 0.0.0.0",
+    "typecheck": "tsc --noEmit",
+    "lint": "next lint",
+    "db:generate": "node scripts/generate-client.mjs",
+    "db:ensure": "node scripts/ensure-db.mjs",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate deploy --schema prisma/schema.postgresql.prisma",
+    "db:seed": "tsx prisma/seed.ts",
+    "test": "vitest run",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1179.0",
+    "@aws-sdk/s3-request-presigner": "3.1179.0",
+    "@prisma/client": "6.19.0",
+    "bcryptjs": "3.0.2",
+    "framer-motion": "12.43.0",
+    "ioredis": "^5.4.1",
+    "jose": "5.10.0",
+    "katex": "0.19.1",
+    "lucide-react": "0.468.0",
+    "next": "15.5.29",
+    "prisma": "6.19.0",
+    "qrcode": "1.5.4",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "react-markdown": "10.1.0",
+    "rehype-highlight": "7.0.2",
+    "rehype-katex": "7.0.1",
+    "remark-gfm": "4.0.1",
+    "remark-math": "6.0.0",
+    "server-only": "^0.0.1",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.14.1",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.1.2",
+    "@types/react-dom": "19.1.2",
+    "autoprefixer": "10.4.21",
+    "esbuild": "^0.28.2",
+    "eslint": "8.57.1",
+    "eslint-config-next": "15.5.29",
+    "postcss": "8.5.34",
+    "tailwindcss": "3.4.17",
+    "tsx": "4.19.3",
+    "typescript": "5.8.3",
+    "vitest": "4.1.12"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "overrides": {
+    "postcss": "8.5.34",
+    "katex": "0.19.1",
+    "sharp": "0.35.6",
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.2",
+      "effect": "3.22.5"
+    }
+  }
+}

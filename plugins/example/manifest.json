@@ -1,0 +1,9 @@
+{
+  "id": "example",
+  "name": "Example plugin contract",
+  "version": "1.0.0",
+  "enabled": false,
+  "permissions": [],
+  "hooks": ["post.published", "comment.approved"],
+  "description": "Plugin packages are disabled by default and must declare capabilities before server-side registration."
+}

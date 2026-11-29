@@ -1,0 +1,220 @@
+@import "highlight.js/styles/github-dark.css";
+@import "katex/dist/katex.min.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --paper: 15 18 39;
+  --ink: 237 239 255;
+  --primary: 139 92 246;
+  --secondary: 103 232 249;
+  --font-sans: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: "Noto Serif SC", "Songti SC", Georgia, serif;
+}
+
+[data-theme="light"] {
+  --paper: 247 248 255;
+  --ink: 37 36 58;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+body { margin: 0; min-height: 100vh; background: #090b23; color: #edeaff; font-family: var(--font-sans); text-rendering: optimizeLegibility; }
+::selection { background: rgba(167, 139, 250, .4); color: white; }
+:focus-visible { outline: 2px solid #67e8f9; outline-offset: 3px; }
+a { text-decoration: none; }
+button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: rgba(255,255,255,.03); }
+::-webkit-scrollbar-thumb { background: rgba(167,139,250,.35); border-radius: 99px; }
+
+@layer components {
+  .section-shell { @apply mx-auto w-full max-w-7xl px-5 lg:px-8; }
+  .glass-panel { background: rgb(var(--paper) / .88); color: rgb(var(--ink)); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 18px 60px rgba(3,5,20,.18); }
+  .glass-soft { @apply border border-white/10 bg-white/[.085]; }
+  .gradient-text { @apply bg-gradient-to-r from-violet-300 via-fuchsia-200 to-cyan-200 bg-clip-text text-transparent; }
+  .eyebrow { @apply mb-3 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[.25em] text-cyan-200/70; }
+  .page-title { @apply font-display text-4xl font-semibold tracking-wide text-white md:text-5xl; }
+  .page-subtitle { @apply mt-4 max-w-2xl text-sm leading-7 text-white/55; }
+  .anime-button { @apply inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-indigo-500 px-6 py-3 text-sm font-medium text-white shadow-lg shadow-violet-500/20 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-violet-500/30 focus-visible:ring-2 focus-visible:ring-cyan-300; }
+  .ghost-button { @apply inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[.09] px-5 py-2.5 text-sm text-white/80 transition hover:bg-white/15 hover:text-white; }
+  .primary-button { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-indigo-500 px-5 py-3 text-sm font-medium text-white shadow-lg shadow-violet-500/25 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-violet-500/35 focus-visible:ring-2 focus-visible:ring-violet-300 disabled:hover:translate-y-0; }
+  .player-icon { @apply grid h-8 w-8 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white; }
+  .form-field { @apply w-full rounded-xl border border-white/10 bg-white/[.06] px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-violet-400/60 focus:bg-white/[.09] focus:ring-2 focus:ring-violet-400/20; }
+  .badge { @apply inline-flex items-center rounded-full border border-white/10 bg-white/[.06] px-2.5 py-1 text-[10px] text-white/60; }
+}
+
+.firefly { position: absolute; bottom: -10px; width: 3px; height: 3px; border-radius: 50%; background: #c4b5fd; box-shadow: 0 0 8px 2px rgba(196,181,253,.4); animation: firefly-rise 10s linear infinite; will-change: transform, opacity; contain: layout style; backface-visibility: hidden; }
+@keyframes firefly-rise { 0% { transform: translate3d(0,0,0); opacity: 0; } 15% { opacity: 1; } 60% { transform: translate3d(25px,-55vh,0); opacity: .65; } 100% { transform: translate3d(-18px,-105vh,0); opacity: 0; } }
+
+/* 背景视频播放时，禁用叠加层（顶栏/底栏/播放器/悬浮组件）的 backdrop-filter：
+   backdrop-blur 作用在动态视频上会强制浏览器每帧重采样模糊区域，是滚动/操作卡顿的主因。
+   这些元素本身已有半透明深色底，去掉模糊后仍保证文字可读性。仅在 <html data-bg-video="playing"> 时生效，
+   即前台视频实际播放时；管理端不渲染背景视频，此标记不会出现，不影响后台弹窗的模糊效果。 */
+html[data-bg-video="playing"] .backdrop-blur,
+html[data-bg-video="playing"] .backdrop-blur-sm,
+html[data-bg-video="playing"] .backdrop-blur-md,
+html[data-bg-video="playing"] .backdrop-blur-lg,
+html[data-bg-video="playing"] .backdrop-blur-xl,
+html[data-bg-video="playing"] .backdrop-blur-2xl,
+html[data-bg-video="playing"] .backdrop-blur-3xl {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.player-range { appearance: none; height: 4px; border-radius: 99px; background: linear-gradient(to right, #a78bfa 0%, #67e8f9 var(--range-progress, 0%), rgba(255,255,255,.12) var(--range-progress, 0%)); }
+.player-range::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; border-radius: 50%; background: white; box-shadow: 0 0 0 3px rgba(167,139,250,.2); }
+
+.hero-vignette { background: radial-gradient(ellipse at center, transparent 0%, rgba(6,8,25,.15) 60%, rgba(6,8,25,.55) 100%); }
+.text-shadow { text-shadow: 0 3px 30px rgba(0,0,0,.5); }
+.card-shine { position: relative; overflow: hidden; }
+.card-shine::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.09) 50%, transparent 70%); transform: translateX(-120%); transition: transform .8s; }
+.card-shine:hover::after { transform: translateX(120%); }
+
+.prose-anime { color: rgb(var(--ink) / .82); font-size: 1rem; line-height: 1.95; overflow-wrap: anywhere; }
+.prose-anime > :first-child { margin-top: 0; }
+.prose-anime h1, .prose-anime h2, .prose-anime h3, .prose-anime h4 { position: relative; scroll-margin-top: 100px; color: rgb(var(--ink)); font-family: var(--font-display); font-weight: 600; line-height: 1.45; margin: 2.2em 0 .85em; }
+.prose-anime h1 { font-size: 1.8em; } .prose-anime h2 { font-size: 1.5em; padding-left: .75rem; border-left: 3px solid #8b5cf6; } .prose-anime h3 { font-size: 1.22em; }
+.prose-anime p { margin: 1.15em 0; }
+.prose-anime a { color: #7c3aed; text-decoration: underline; text-underline-offset: 4px; }
+.dark .prose-anime a { color: #a5f3fc; }
+.prose-anime blockquote { margin: 1.5em 0; padding: .8em 1.2em; border-left: 3px solid #a78bfa; border-radius: 0 12px 12px 0; background: rgba(139,92,246,.08); color: rgb(var(--ink) / .65); }
+.prose-anime pre { position: relative; overflow-x: auto; margin: 1.5em 0; padding: 1.35rem; border: 1px solid rgba(255,255,255,.09); border-radius: 16px; background: #0d1122; color: #dbe7ff; font-size: .86rem; line-height: 1.7; }
+.prose-anime :not(pre) > code { padding: .18em .42em; border-radius: 6px; background: rgba(139,92,246,.12); color: #8b5cf6; font-size: .88em; }
+.dark .prose-anime :not(pre) > code { color: #c4b5fd; }
+.prose-anime img { max-width: 100%; height: auto; border-radius: 16px; cursor: zoom-in; box-shadow: 0 10px 40px rgba(0,0,0,.15); }
+.prose-anime table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; margin: 1.5em 0; font-size: .9rem; }
+.prose-anime th, .prose-anime td { border: 1px solid rgb(var(--ink) / .12); padding: .65rem .9rem; text-align: left; }
+.prose-anime th { background: rgba(139,92,246,.09); color: rgb(var(--ink)); }
+.prose-anime ul, .prose-anime ol { padding-left: 1.5rem; margin: 1em 0; }
+.prose-anime ul { list-style: disc; } .prose-anime ol { list-style: decimal; }
+.prose-anime li { margin: .4em 0; }
+.prose-anime hr { border: 0; height: 1px; margin: 2.5em 0; background: linear-gradient(to right, transparent, rgba(139,92,246,.4), transparent); }
+
+/* 管理端固定浅色背景，但 --ink 仍继承站点暗色值（浅色字），导致渲染预览白字压白底看不清。
+   在浅色容器里把 --ink 固定为深色。 */
+.prose-anime-light { --ink: 37 36 58; }
+
+.skeleton { background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.12), rgba(255,255,255,.05)); background-size: 200% 100%; animation: shimmer 1.8s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  .firefly { display: none; }
+}
+@media (max-width: 768px) {
+  .prose-anime { font-size: .94rem; line-height: 1.9; }
+}
+
+/* ============================================================
+   亮色主题：把深色玻璃 + 白字体系整体翻转为「粉色纸感」
+   —— 组件里写死的 text-white / text-cyan 等在亮色下统一改写，
+      避免白字压白底导致看不清。
+   ============================================================ */
+
+/* 背景柔化成浅粉雾，保证正文对比度 */
+.theme-light-scrim { display: none; }
+[data-theme="light"] .theme-light-scrim {
+  display: block;
+  background: linear-gradient(180deg, rgba(255,255,255,.26) 0%, rgba(255,250,253,.36) 55%, rgba(253,242,248,.46) 100%);
+}
+[data-theme="light"] .theme-bg-overlay {
+  background: radial-gradient(circle at 50% 0%, rgba(219,39,119,.05), rgba(253,242,248,.30) 80%) !important;
+}
+
+[data-theme="light"] body { background: #fdf7fa; color: #3a2b3f; }
+[data-theme="light"] ::-webkit-scrollbar-track { background: rgba(190,24,93,.05); }
+[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(219,39,119,.28); }
+
+/* 玻璃卡片：白底 + 粉色描边 */
+[data-theme="light"] .glass-panel {
+  background: rgba(255,255,255,.92);
+  color: #3a2b3f;
+  border-color: rgba(219,39,119,.18);
+  box-shadow: 0 18px 50px rgba(190,24,93,.10);
+}
+[data-theme="light"] .glass-soft { background: rgba(255,255,255,.74); border-color: rgba(219,39,119,.16); }
+[data-theme="light"] .glass-soft:hover { background: rgba(255,255,255,.94); }
+
+/* 文本层级与强调色 */
+[data-theme="light"] .page-title { color: #2e2233; }
+[data-theme="light"] .page-subtitle { color: rgba(58,43,63,.62); }
+/* 背景只做轻薄柔化，给深色标题加一层白色光晕保证分离度 */
+[data-theme="light"] .page-title,
+[data-theme="light"] .page-subtitle,
+[data-theme="light"] .eyebrow { text-shadow: 0 1px 12px rgba(255,255,255,.75); }
+[data-theme="light"] main h1,
+[data-theme="light"] main h2 { text-shadow: 0 1px 14px rgba(255,255,255,.85); }
+[data-theme="light"] .eyebrow { color: #db2777; }
+[data-theme="light"] .gradient-text { background-image: linear-gradient(90deg, #db2777, #a855f7 45%, #f472b6); }
+[data-theme="light"] .badge { color: rgba(58,43,63,.72); background: rgba(255,255,255,.68); border-color: rgba(219,39,119,.18); }
+[data-theme="light"] .ghost-button { color: rgba(58,43,63,.82); background: rgba(255,255,255,.70); border-color: rgba(219,39,119,.22); }
+[data-theme="light"] .ghost-button:hover { background: #fff; color: #2e2233; }
+[data-theme="light"] .form-field { color: #2e2233; background: rgba(255,255,255,.86); border-color: rgba(219,39,119,.20); }
+[data-theme="light"] .form-field::placeholder { color: rgba(58,43,63,.35); }
+[data-theme="light"] .text-shadow { text-shadow: none; }
+
+/* 正文里写死的白色文字 → 墨色（按原透明度分三档） */
+[data-theme="light"] main [class*="text-white"] { color: rgba(58,43,63,.88); }
+[data-theme="light"] main [class*="text-white/8"],
+[data-theme="light"] main [class*="text-white/7"],
+[data-theme="light"] main [class*="text-white/6"] { color: rgba(58,43,63,.74); }
+[data-theme="light"] main [class*="text-white/5"],
+[data-theme="light"] main [class*="text-white/4"] { color: rgba(58,43,63,.66); }
+[data-theme="light"] main [class*="text-white/3"],
+[data-theme="light"] main [class*="text-white/2"] { color: rgba(58,43,63,.58); }
+
+/* 深色小药丸在浅色主题下翻成白底玫红字，避免暗底暗字 */
+[data-theme="light"] .contrast-pill {
+  background: rgba(255,255,255,.94) !important;
+  color: #be185d !important;
+  border-color: rgba(219,39,119,.26) !important;
+}
+
+/* 冷色强调在浅底上对比不足，改用玫红/紫 */
+[data-theme="light"] main [class*="text-cyan-1"],
+[data-theme="light"] main [class*="text-cyan-2"],
+[data-theme="light"] main [class*="text-cyan-3"] { color: #be185d; }
+[data-theme="light"] main [class*="text-violet-2"],
+[data-theme="light"] main [class*="text-violet-3"] { color: #7c3aed; }
+[data-theme="light"] main [class*="text-rose-2"],
+[data-theme="light"] main [class*="text-rose-3"] { color: #e11d48; }
+[data-theme="light"] main [class*="text-amber-2"] { color: #b45309; }
+[data-theme="light"] main [class*="text-orange-2"] { color: #c2410c; }
+
+/* 顶栏 */
+[data-theme="light"] .app-header {
+  background-image: none;
+  background-color: rgba(255,255,255,.80);
+  border-bottom-color: rgba(219,39,119,.14);
+  color: #3a2b3f;
+  box-shadow: 0 8px 30px rgba(190,24,93,.06);
+}
+[data-theme="light"] .app-header [class*="text-white"] { color: rgba(58,43,63,.86); }
+[data-theme="light"] .app-header [class*="text-white/6"],
+[data-theme="light"] .app-header [class*="text-white/5"] { color: rgba(58,43,63,.66); }
+[data-theme="light"] .app-header [class*="text-white/4"],
+[data-theme="light"] .app-header [class*="text-white/3"] { color: rgba(58,43,63,.52); }
+/* Logo 徽标保持中性玻璃质感，不染粉色 */
+[data-theme="light"] .app-header [class*="bg-white/1"] { background-color: rgba(58,43,63,.06); }
+[data-theme="light"] .app-header [class*="border-white"] { border-color: rgba(58,43,63,.16); }
+[data-theme="light"] .app-header-sheet {
+  background-color: rgba(255,255,255,.97);
+  border-color: rgba(219,39,119,.16);
+  box-shadow: 0 24px 60px rgba(190,24,93,.14);
+}
+[data-theme="light"] .app-header-sheet [class*="text-white"] { color: rgba(58,43,63,.86); }
+[data-theme="light"] .app-header-sheet [class*="text-white/3"] { color: rgba(58,43,63,.55); }
+
+/* 页脚 */
+[data-theme="light"] .app-footer {
+  background-color: rgba(255,255,255,.82);
+  border-top-color: rgba(219,39,119,.14);
+  color: rgba(58,43,63,.62);
+}
+[data-theme="light"] .app-footer [class*="text-white"] { color: rgba(58,43,63,.82); }
+[data-theme="light"] .app-footer [class*="text-white/7"],
+[data-theme="light"] .app-footer [class*="text-white/4"] { color: rgba(58,43,63,.58); }
+[data-theme="light"] .app-footer [class*="text-cyan-3"] { color: #be185d; }

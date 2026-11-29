@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+*.log
+coverage
+playwright-report
+test-results
+backups
+prisma/blog.db*
+public/uploads

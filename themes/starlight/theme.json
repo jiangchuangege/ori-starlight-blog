@@ -1,0 +1,9 @@
+{
+  "id": "starlight",
+  "name": "星屿夜色",
+  "version": "1.0.0",
+  "author": "Starlight Island",
+  "preview": "/images/poster.jpg",
+  "tokens": { "primary": "#8b5cf6", "secondary": "#67e8f9", "paper": "#0f1227", "ink": "#edefff" },
+  "entry": "src/app/globals.css"
+}

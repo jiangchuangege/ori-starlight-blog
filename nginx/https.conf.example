@@ -1,0 +1,12 @@
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name blog.example.com;
+  ssl_certificate /etc/nginx/certs/fullchain.pem;
+  ssl_certificate_key /etc/nginx/certs/private.key;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:SSL:10m;
+  add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+  client_max_body_size 200m;
+  location / { proxy_pass http://ori_next; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
+}
