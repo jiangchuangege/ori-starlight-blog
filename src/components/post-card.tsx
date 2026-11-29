@@ -12,7 +12,7 @@ function postTags(post: PostCardData) {
 
 export function PostCard({ post, index = 0, layout = "card" }: { post: PostCardData; index?: number; layout?: "card" | "list" | "masonry" }) {
   const date = new Date(post.publishedAt || post.createdAt || Date.now());
-  return <motion.article layout initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: .45, delay: Math.min(index * .06, .25) }} className={`glass-panel card-shine group overflow-hidden rounded-[24px] transition duration-300 hover:-translate-y-1 hover:border-violet-300/25 ${layout === "list" ? "grid sm:grid-cols-[230px_1fr]" : ""}`}>
+  return <motion.article layout data-cover-hover initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: .45, delay: Math.min(index * .06, .25) }} className={`glass-panel card-shine group overflow-hidden rounded-[24px] transition duration-300 hover:-translate-y-1 hover:border-violet-300/25 ${layout === "list" ? "grid sm:grid-cols-[230px_1fr]" : ""}`}>
     <Link href={`/posts/${post.slug}`} className={`relative block overflow-hidden ${layout === "list" ? "min-h-[190px]" : "aspect-[16/9]"}`} tabIndex={-1} aria-hidden="true">
       <CoverMedia src={post.cover || "/images/poster.jpg"} alt="" hoverPlay className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#10132b]/80 via-transparent to-transparent" />

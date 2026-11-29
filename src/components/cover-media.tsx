@@ -72,13 +72,21 @@ export function CoverMedia({ src, alt = "", className, loading = "lazy", fetchPr
       cleanup = () => pauseVideo(video);
     } else if (hoverPlay) {
       if (supportsHover()) {
+        // 悬停播放的触发区域：优先用祖先 [data-cover-hover]（整张卡片），
+        // 这样鼠标停在标题/文字区域也能播放，而不只是停在封面上。
+        const host = video.closest("[data-cover-hover]") as HTMLElement | null;
+        const target: HTMLElement = host || video;
         const enter = () => playExclusive(video);
         const leave = () => pauseVideo(video);
-        video.addEventListener("pointerenter", enter);
-        video.addEventListener("pointerleave", leave);
+        target.addEventListener("pointerenter", enter);
+        target.addEventListener("pointerleave", leave);
+        video.addEventListener("focus", enter);
+        video.addEventListener("blur", leave);
         cleanup = () => {
-          video.removeEventListener("pointerenter", enter);
-          video.removeEventListener("pointerleave", leave);
+          target.removeEventListener("pointerenter", enter);
+          target.removeEventListener("pointerleave", leave);
+          video.removeEventListener("focus", enter);
+          video.removeEventListener("blur", leave);
           pauseVideo(video);
         };
       } else if (typeof IntersectionObserver !== "undefined") {
