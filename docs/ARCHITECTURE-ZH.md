@@ -608,6 +608,41 @@ S3_SECRET_ACCESS_KEY=...
 - 私有桶下载走 120 秒签名 URL；公开桶直接返回 `S3_PUBLIC_URL + key`。
 - 桶策略建议「公有读私有写」：验证方法——请求不存在的对象返回 `404` 而不是 `403`。
 
+### 9.3 大文件直传对象存储（绕过运行时请求体上限）
+
+托管平台的函数运行时对**单个请求体**有硬上限（实测约 **10MB**），超限请求会被网关直接掐断连接，而不是返回可解析的错误 JSON——前台因此报「服务器返回了无法识别的响应」。音乐（50MB）和大封面视频（200MB）都会踩到。
+
+解决方案：**大文件的字节不经过应用服务器**，浏览器用服务端签发的预签名 PUT 地址直接上传到 COS。
+
+```mermaid
+sequenceDiagram
+    participant B as 浏览器
+    participant S as 应用服务器
+    participant C as 对象存储 COS
+    B->>S: POST /api/v1/media/presign（仅元数据）
+    S-->>B: 预签名 uploadUrl + key + url
+    B->>C: PUT uploadUrl（文件字节直传）
+    C-->>B: 200
+    B->>S: POST /api/v1/media/complete（key/大小/checksum）
+    S->>C: HeadObject 校验存在与大小
+    S->>S: 去重 + 服务端重算 URL + 建 Media 记录
+    S-->>B: 201
+```
+
+分流规则（[admin/api.ts](../src/components/admin/api.ts)）：
+
+| 文件大小 | 路径 | 说明 |
+| --- | --- | --- |
+| `≤ 9MB` | 原 multipart 经服务器 | 可触发服务端图片处理（压缩/转 WebP/水印/读宽高） |
+| `> 9MB` | 浏览器直传 COS | 原样保存，不做图片处理（大文件基本是视频）；阈值留 1MB 余量给 multipart 开销 |
+
+关键约束：
+
+- **直传必须配置桶的 CORS 跨域规则**，否则浏览器预检失败，前端报「直传存储失败：请检查网络，或确认对象存储已配置允许本站的 CORS 跨域规则」。CORS 只能用主账号在控制台配置（子账号只有对象级权限）。
+- `complete` 阶段用 `HeadObject` 复核对象大小、服务端重算公网 URL（防客户端伪造）、按 checksum 去重，创建失败时会清理已上传对象。
+
+完整开通流程、CORS 配置步骤与验证脚本见 **[STORAGE.md](STORAGE.md)**。
+
 ---
 
 ## 10. 内容能力（发布/版本/导入/渲染）
@@ -1271,8 +1306,10 @@ flowchart LR
 
 本地磁盘够用就可以跳过。要换成对象存储时：
 
+> 完整开通流程（含**最小权限子账号策略**）与**大文件直传所需的 CORS 配置**，见 **[STORAGE.md](STORAGE.md)**。以下是快速版。
+
 1. COS 控制台建桶，地域 `ap-guangzhou`，权限选**公有读私有写**。
-2. 访问管理里拿 SecretId / SecretKey。
+2. 访问管理 CAM 建**只读单桶**的子账号，拿 SecretId / SecretKey（不要用主账号密钥）。
 3. `.env` 追加：
 
 ```env
@@ -1287,6 +1324,7 @@ S3_SECRET_ACCESS_KEY=你的SecretKey
 ```
 
 4. 重启服务，后台传一张图测试：桶里能看到文件、返回的 URL 能直接打开 200。
+5. 若需上传 >10MB 的大文件（视频/音乐），到桶的**安全管理 → 跨域访问 CORS** 添加允许站点域名 `PUT/GET/HEAD/POST` 的规则，详见 [STORAGE.md](STORAGE.md#4-跨域访问cors配置)。
 
 > 关键坑：`S3_FORCE_PATH_STYLE` 必须是 `false`，COS 不支持路径风格地址。
 

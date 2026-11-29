@@ -92,7 +92,7 @@ HTTPS、Nginx、回滚与灾备详见 [部署文档](docs/DEPLOYMENT.md)。API�
 | `GITHUB/GOOGLE_CLIENT_*` | 否 | OAuth 配置字段预留；当前仓库未交付完整 OAuth 回调路由，保存配置不等于已连通 |
 | `REDIS_URL` | 否 | 配置后启用分布式缓存、限流计数与调度器锁；不配置则自动降级为单进程内存实现 |
 
-`.env`、凭据和备份不得提交到 Git。密钥轮换与恢复流程见安全文档。
+`.env`、凭据和备份不得提交到 Git。密钥轮换与恢复流程见安全文档。对象存储开通、最小权限子账号、以及**大文件直传所需的 CORS 跨域配置**见 [STORAGE.md](docs/STORAGE.md)。
 
 ## 数据备份
 
@@ -107,6 +107,7 @@ node scripts/restore.mjs <backup-file.json> --apply
 ## 文档与支持
 
 - [API](docs/API.md) · [数据库](docs/DATABASE.md) · [部署](docs/DEPLOYMENT.md)
+- [文件存储与对象存储（COS 开通 / 大文件直传 / CORS）](docs/STORAGE.md)
 - [备份](docs/BACKUP.md) · [安全](docs/SECURITY.md) · [测试验收](docs/TESTING.md)
 - [性能](docs/PERFORMANCE.md) · [可访问性](docs/ACCESSIBILITY.md) · [国际化](docs/I18N.md)
 - [运维](docs/OPERATIONS.md) · [贡献](docs/CONTRIBUTING.md) · [变更记录](CHANGELOG.md)
@@ -127,7 +128,7 @@ node scripts/restore.mjs <backup-file.json> --apply
 | Slug | 最长 160 字符；留空可由标题生成。服务端转小写，保留 Unicode 字母/数字，其他片段转连字符。手动改 Slug 前，标题变化会同步生成。 |
 | 旧链接 | Slug 更新会写 `PostRedirect`；仅目标文章**已发布、已到发布时间、未下线、未删除且非 private** 时，旧 `/posts/旧slug` 经中间件 301 到新地址。重定向查询不缓存，草稿、回收站和私密目标不跳转，admin 可在 Slug 重定向页检查。 |
 | 摘要 | 编辑器最多 300 字，API 最多 500 字。留空时去掉代码块、HTML、图片与 Markdown 标记，当前固定截取 240 字；`autoExcerptLength` 设置尚未参与生成。 |
-| 封面 | 可上传、拖拽或填写站内/HTTP(S) URL；默认单图最大 10MB，格式与正文图片一致。建议 16:9、主体居中；没有裁剪器、媒体库选择器或独立 alt 字段，详情页 alt 使用文章标题。更换封面不自动删除旧媒体。 |
+| 封面 | 可上传、拖拽或填写站内/HTTP(S) URL。支持静态图、GIF/WebP 动图（浏览器原生播放）和 **mp4/WebM 视频**（静音循环，进入视口才播放、离开暂停）。默认图片 ≤10MB、视频 ≤200MB；**超过 9MB 的大文件由浏览器直传对象存储**（详见 [STORAGE.md](docs/STORAGE.md)）。建议 16:9、主体居中；没有裁剪器、媒体库选择器或独立 alt 字段，详情页 alt 使用文章标题。更换封面不自动删除旧媒体。 |
 | 分类 | 非必填，编辑器只能单选已有分类或留空；父子分类在 `/admin/categories` 维护。 |
 | 标签 | 只能搜索并勾选已有标签，不能回车新建；API 最多 30 个。标签在 `/admin/tags` 维护，建议 3–8 个只是写作建议。 |
 | 语言 | 可选 `zh-CN`、`zh-TW`、`en`、`ja`。 |

@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 1.1.0 - 2026-11-30
+
+### Added
+
+- 文章封面支持 GIF/WebP 动图（浏览器原生播放）与 mp4/WebM 视频封面（静音循环，进入视口播放、离开暂停），统一由 `CoverMedia` 组件渲染，静态图行为不变。
+- 大文件直传对象存储：新增 `POST /api/v1/media/presign`（签发预签名 PUT 地址）与 `POST /api/v1/media/complete`（校验对象、去重、登记媒体记录），`storage.ts` 增加 `validateUploadMeta`、`createPresignedUpload`、`verifyUploadedObject`、`publicUrlForKey`。
+- 前端 `uploadFile` 自动分流：媒体文件 >9MB 走浏览器直传 COS，≤9MB 保留 multipart（含服务端图片处理）。
+- 新增文档 [docs/STORAGE.md](docs/STORAGE.md)：对象存储（腾讯云 COS）开通、最小权限子账号、大文件直传原理、CORS 跨域配置与验证、故障排查。
+
+### Fixed
+
+- 修复上传 >10MB 文件（如 mp4 封面、大音乐）时报「服务器返回了无法识别的响应」的问题。根因为托管平台函数运行时对请求体有约 10MB 硬上限，超限连接被掐断；改为字节不经过服务器、浏览器直传对象存储后解决。
+- 上传错误提示补充 HTTP 状态码与响应摘要，便于定位（如 CORS 未配置导致的直传失败）。
+
+### Docs
+
+- README 封面说明、环境变量说明、文档索引同步更新；ARCHITECTURE-ZH 新增「大文件直传」小节并链接 STORAGE.md。
+
 ## 1.0.0 - 2026-11-29
 
 ### Added

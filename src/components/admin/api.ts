@@ -49,7 +49,7 @@ function headersFor(body?: BodyInit | null, headers?: HeadersInit): Headers {
 async function parseResponse<T>(response: Response): Promise<ApiEnvelope<T>> {
   const payload = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
   if (response.status === 401) notifyUnauthorized();
-  if (!payload) throw new ApiError("服务器返回了无法识别的响应", response.status);
+  if (!payload) throw new ApiError(`服务器返回了无法识别的响应（HTTP ${response.status}）`, response.status);
   const codeOK = payload.code === undefined || payload.code === 0 || (payload.code >= 200 && payload.code < 300);
   if (!response.ok || !codeOK) {
     throw new ApiError(payload.message || `请求失败（${response.status}）`, response.status, payload.code);
@@ -68,7 +68,91 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<A
   return parseResponse<T>(response);
 }
 
-export async function uploadFile<T>(
+// The function runtime caps each request body at ~10 MB. Larger files are
+// uploaded directly to object storage with a presigned PUT URL so the bytes
+// never pass through the server; smaller files keep the classic multipart path
+// (which also runs server-side image processing). Leave headroom for the
+// multipart framing overhead that tips a ~10 MB file over the cap.
+const MULTIPART_SAFE_BYTES = 9 * 1024 * 1024;
+
+function bufferToHex(buffer: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buffer)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Browser-side SHA-256, streaming (does not load the whole file into memory).
+// Used only for duplicate detection; failures are non-fatal.
+async function sha256Hex(file: File): Promise<string> {
+  try {
+    if (typeof crypto !== "undefined" && crypto.subtle?.digest) {
+      return bufferToHex(await crypto.subtle.digest("SHA-256", file as unknown as BufferSource));
+    }
+  } catch {
+    /* ignore — dedupe is optional */
+  }
+  return "";
+}
+
+function responseSnippet(xhr: XMLHttpRequest): string {
+  try {
+    const text = xhr.responseText || "";
+    return text.length > 120 ? `${text.slice(0, 120)}…` : text;
+  } catch {
+    return "";
+  }
+}
+
+async function directUploadMedia<T>(
+  file: File,
+  onProgress?: (percent: number) => void,
+  extra?: Record<string, string>,
+): Promise<T> {
+  onProgress?.(5);
+  const checksum = await sha256Hex(file);
+  onProgress?.(12);
+
+  const presign = await api<{ direct: boolean; uploadUrl?: string; key?: string; url?: string; mimeType?: string }>("/media/presign", {
+    method: "POST",
+    body: JSON.stringify({ fileName: file.name, mimeType: file.type, size: file.size }),
+  });
+  if (!presign.data.direct || !presign.data.uploadUrl || !presign.data.key) {
+    return uploadViaMultipart<T>(file, onProgress, "/media", extra);
+  }
+  const mimeType = presign.data.mimeType || file.type;
+  onProgress?.(18);
+
+  const putSucceeded = await new Promise<boolean>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", presign.data.uploadUrl!);
+    xhr.setRequestHeader("Content-Type", mimeType);
+    xhr.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) onProgress?.(Math.min(92, 18 + Math.round((event.loaded / event.total) * 72)));
+    });
+    xhr.addEventListener("load", () => resolve(xhr.status >= 200 && xhr.status < 300));
+    xhr.addEventListener("error", () => resolve(false));
+    xhr.addEventListener("abort", () => resolve(false));
+    xhr.send(file);
+  });
+  if (!putSucceeded) {
+    throw new ApiError("直传存储失败：请检查网络，或确认对象存储已配置允许本站的 CORS 跨域规则", 0);
+  }
+  onProgress?.(95);
+
+  const complete = await api<T>("/media/complete", {
+    method: "POST",
+    body: JSON.stringify({
+      key: presign.data.key,
+      originalName: file.name,
+      mimeType,
+      size: file.size,
+      checksum: checksum || undefined,
+      groupName: extra?.groupName,
+    }),
+  });
+  onProgress?.(100);
+  return complete.data;
+}
+
+async function uploadViaMultipart<T>(
   file: File,
   onProgress?: (percent: number) => void,
   endpoint = "/media",
@@ -90,7 +174,8 @@ export async function uploadFile<T>(
       try {
         payload = JSON.parse(xhr.responseText) as ApiEnvelope<T>;
       } catch {
-        reject(new ApiError("服务器返回了无法识别的响应", xhr.status));
+        console.warn("[upload] non-JSON response", xhr.status, responseSnippet(xhr));
+        reject(new ApiError(`服务器返回了无法识别的响应（HTTP ${xhr.status}）`, xhr.status));
         return;
       }
       if (xhr.status === 401) notifyUnauthorized();
@@ -107,6 +192,19 @@ export async function uploadFile<T>(
     Object.entries(extra || {}).forEach(([key, value]) => form.append(key, value));
     xhr.send(form);
   });
+}
+
+export async function uploadFile<T>(
+  file: File,
+  onProgress?: (percent: number) => void,
+  endpoint = "/media",
+  extra?: Record<string, string>,
+): Promise<T> {
+  const isMedia = endpoint === "/media" || endpoint === "/api/v1/media";
+  if (isMedia && file.size > MULTIPART_SAFE_BYTES) {
+    return directUploadMedia<T>(file, onProgress, extra);
+  }
+  return uploadViaMultipart<T>(file, onProgress, endpoint, extra);
 }
 
 export function queryString(values: Record<string, string | number | boolean | undefined | null>): string {

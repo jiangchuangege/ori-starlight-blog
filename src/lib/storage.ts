@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, realpath, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { ApiError } from "./api";
@@ -71,19 +71,24 @@ export async function resolveExistingLocalFile(key: string) {
   return realFile;
 }
 
-export async function validateUpload(file: File): Promise<{ bytes: Uint8Array; extension: string; mimeType: string; type: StoredUpload["type"] }> {
-  if (!file.size) throw new ApiError(400, "不能上传空文件");
-  const mimeType = canonicalMime[file.type.toLowerCase()] || file.type.toLowerCase();
-  const extensions = mimeExtensions[mimeType];
+export function validateUploadMeta(fileName: string, mimeType: string, size: number): { extension: string; mimeType: string; type: StoredUpload["type"] } {
+  if (!size) throw new ApiError(400, "不能上传空文件");
+  const normalized = canonicalMime[mimeType.toLowerCase()] || mimeType.toLowerCase();
+  const extensions = mimeExtensions[normalized];
   if (!extensions) throw new ApiError(415, "不支持此文件类型；为安全起见不允许上传 SVG");
-  const extension = path.extname(file.name).slice(1).toLowerCase();
+  const extension = path.extname(fileName).slice(1).toLowerCase();
   if (!extension || !extensions.includes(extension)) throw new ApiError(415, "文件扩展名与 MIME 类型不匹配");
-  const type = mimeType.startsWith("image/") ? "image" : mimeType.startsWith("audio/") ? "audio" : mimeType.startsWith("video/") ? "video" : "attachment";
+  const type = normalized.startsWith("image/") ? "image" : normalized.startsWith("audio/") ? "audio" : normalized.startsWith("video/") ? "video" : "attachment";
   const configured = Number(process.env[`MAX_${type.toUpperCase()}_MB`] || (type === "image" ? 10 : type === "audio" ? 50 : type === "video" ? 200 : 20));
-  if (file.size > configured * 1024 * 1024) throw new ApiError(413, `文件不能超过 ${configured}MB`);
+  if (size > configured * 1024 * 1024) throw new ApiError(413, `文件不能超过 ${configured}MB`);
+  return { extension, mimeType: normalized, type };
+}
+
+export async function validateUpload(file: File): Promise<{ bytes: Uint8Array; extension: string; mimeType: string; type: StoredUpload["type"] }> {
+  const meta = validateUploadMeta(file.name, file.type, file.size);
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (bytes.byteLength !== file.size || !matchesMagic(bytes, mimeType)) throw new ApiError(415, "文件内容与声明的类型不一致");
-  return { bytes, extension, mimeType, type };
+  if (bytes.byteLength !== file.size || !matchesMagic(bytes, meta.mimeType)) throw new ApiError(415, "文件内容与声明的类型不一致");
+  return { bytes, extension: meta.extension, mimeType: meta.mimeType, type: meta.type };
 }
 
 function s3Config() {
@@ -114,6 +119,18 @@ async function createS3Client() {
       ? { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY }
       : undefined,
   });
+}
+
+function storageKeyFor(filename: string): string {
+  const now = new Date();
+  return safeKey(`${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${filename}`);
+}
+
+export function publicUrlForKey(key: string): string {
+  if (isLocalStorage()) return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`;
+  const { bucket, region } = s3Config();
+  const publicBase = process.env.S3_PUBLIC_URL?.replace(/\/$/, "") || `https://${bucket}.s3.${region}.amazonaws.com`;
+  return `${publicBase}/${key}`;
 }
 
 export async function storeUpload(file: File, imageOptions?: ImageProcessingOptions): Promise<StoredUpload> {
@@ -150,9 +167,8 @@ export async function storeUpload(file: File, imageOptions?: ImageProcessingOpti
       bytes = originalBytes; extension = originalExtension; mimeType = originalMime; processingFailed = true;
     }
   }
-  const now = new Date();
   const filename = `${randomBytes(18).toString("hex")}.${extension}`;
-  const key = safeKey(`${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${filename}`);
+  const key = storageKeyFor(filename);
   const originalName = path.basename(file.name).replace(/[\u0000-\u001f]/g, "").slice(0, 180) || filename;
   const checksum = createHash("sha256").update(bytes).digest("hex");
   let s3: { client: import("@aws-sdk/client-s3").S3Client; bucket: string } | null = null;
@@ -168,10 +184,8 @@ export async function storeUpload(file: File, imageOptions?: ImageProcessingOpti
       return `/api/files/${targetKey.split("/").map(encodeURIComponent).join("/")}`;
     }
     const { PutObjectCommand } = await import("@aws-sdk/client-s3");
-    const region = s3Config().region;
     await s3.client.send(new PutObjectCommand({ Bucket: s3.bucket, Key: targetKey, Body: body, ContentType: contentType, ContentDisposition: `${type === "attachment" ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(originalName)}`, Metadata: { checksum: contentChecksum } }));
-    const publicBase = process.env.S3_PUBLIC_URL?.replace(/\/$/, "");
-    return publicBase ? `${publicBase}/${targetKey}` : `https://${s3.bucket}.s3.${region}.amazonaws.com/${targetKey}`;
+    return publicUrlForKey(targetKey);
   };
   const url = await put(key, bytes, mimeType, checksum);
   let originalUrl: string | undefined;
@@ -182,6 +196,53 @@ export async function storeUpload(file: File, imageOptions?: ImageProcessingOpti
   }
   const variants = JSON.stringify({ ...(originalUrl ? { original: originalUrl } : {}), ...(width ? { width, height } : {}), ...(processingFailed ? { processing: "original-fallback" } : {}) });
   return { key, filename, originalName, mimeType, size: bytes.byteLength, url, type, checksum, width, height, variants };
+}
+
+// Direct (browser-to-storage) upload: issue a presigned PUT URL so large files
+// never pass through the function runtime (which caps request bodies). The
+// browser PUTs the file directly, then calls /media/complete to register it.
+export async function createPresignedUpload(
+  fileName: string,
+  mimeType: string,
+  size: number,
+  expiresIn = 900,
+): Promise<{ uploadUrl: string; key: string; url: string; filename: string; extension: string; mimeType: string; type: StoredUpload["type"] } | null> {
+  if (isLocalStorage()) return null;
+  const meta = validateUploadMeta(fileName, mimeType, size);
+  const { bucket } = s3Config();
+  const filename = `${randomBytes(18).toString("hex")}.${meta.extension}`;
+  const key = storageKeyFor(filename);
+  const url = publicUrlForKey(key);
+  const [{ PutObjectCommand }, { getSignedUrl }] = await Promise.all([import("@aws-sdk/client-s3"), import("@aws-sdk/s3-request-presigner")]);
+  const client = await createS3Client();
+  // Only Content-Type is signed; the browser must send the exact same value.
+  // Payload is unsigned (UNSIGNED-PAYLOAD) so the browser can stream the body.
+  const command = new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: meta.mimeType });
+  const uploadUrl = await getSignedUrl(client, command, { expiresIn: Math.max(60, Math.min(3600, Math.floor(expiresIn))) });
+  return { uploadUrl, key, url, filename, extension: meta.extension, mimeType: meta.mimeType, type: meta.type };
+}
+
+export async function verifyUploadedObject(key: string, expectedSize?: number): Promise<{ size: number; contentType: string }> {
+  const safe = safeKey(key);
+  if (isLocalStorage()) {
+    const info = await stat(localPathFor(safe)).catch(() => { throw new ApiError(404, "上传文件不存在，请重新上传"); });
+    if (expectedSize && info.size !== expectedSize) throw new ApiError(409, "上传文件大小不匹配，请重新上传");
+    return { size: info.size, contentType: "" };
+  }
+  const { bucket } = s3Config();
+  const { HeadObjectCommand } = await import("@aws-sdk/client-s3");
+  const client = await createS3Client();
+  let head;
+  try {
+    head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: safe }));
+  } catch (error) {
+    const status = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+    if (status === 404) throw new ApiError(404, "上传文件不存在，请重新上传");
+    throw error;
+  }
+  const size = Number(head.ContentLength) || 0;
+  if (expectedSize && size !== expectedSize) throw new ApiError(409, "上传文件大小不匹配，请重新上传");
+  return { size, contentType: head.ContentType || "" };
 }
 
 export async function deleteStoredUpload(url: string) {

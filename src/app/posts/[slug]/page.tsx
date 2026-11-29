@@ -8,9 +8,10 @@ import { extractToc } from "@/components/markdown-utils";
 import { PostEngagement, PostView } from "@/components/post-engagement";
 import { PostAccessGate } from "@/components/post-access-gate";
 import { PostCard } from "@/components/post-card";
+import { CoverMedia } from "@/components/cover-media";
 import { ReadingProgress, TableOfContents } from "@/components/reading-tools";
 import { getAdjacentPosts, getPost, getRelatedPosts } from "@/server/public-data";
-import { asset } from "@/components/assets";
+import { shareImageUrl } from "@/lib/cover-media";
 import { getSession } from "@/lib/auth";
 import { hasPostAccess } from "@/lib/post-access";
 import { prisma } from "@/lib/db";
@@ -23,12 +24,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = await getPost(decodeURIComponent(slug));
   if (!post) return { title: "文章不存在", robots: { index: false, follow: false } };
   const description = (post.seoDescription || post.excerpt).slice(0, 300);
+  const shareImage = shareImageUrl(post.cover);
   return {
     title: (post.seoTitle || post.title).slice(0, 100), description,
     keywords: post.tags.map(({ tag }) => tag.name),
     alternates: { canonical: `/posts/${post.slug}`, languages: { [post.language]: `/posts/${post.slug}` } },
-    openGraph: { type: "article", title: post.seoTitle || post.title, description, publishedTime: post.publishedAt?.toISOString(), modifiedTime: post.updatedAt.toISOString(), images: [{ url: post.cover || "/images/poster.jpg", alt: `${post.title} 封面` }], tags: post.tags.map(({ tag }) => tag.name), locale: post.language },
-    twitter: { card: "summary_large_image", title: post.seoTitle || post.title, description, images: [post.cover || "/images/poster.jpg"] },
+    openGraph: { type: "article", title: post.seoTitle || post.title, description, publishedTime: post.publishedAt?.toISOString(), modifiedTime: post.updatedAt.toISOString(), images: [{ url: shareImage, alt: `${post.title} 封面` }], tags: post.tags.map(({ tag }) => tag.name), locale: post.language },
+    twitter: { card: "summary_large_image", title: post.seoTitle || post.title, description, images: [shareImage] },
     robots: post.visibility === "public" ? undefined : { index: false, follow: true },
   };
 }
@@ -65,8 +67,9 @@ export default async function PostPage({ params }: Props) {
   const publishDate = post.publishedAt || post.createdAt;
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const license = licenses[post.license] || licenses["all-rights-reserved"];
+  const shareImage = shareImageUrl(post.cover);
   const jsonLd = [
-    { "@context": "https://schema.org", "@type": "Article", headline: post.seoTitle || post.title, description: post.seoDescription || post.excerpt, image: [new URL(post.cover || "/images/poster.jpg", siteUrl).href], datePublished: publishDate.toISOString(), dateModified: post.updatedAt.toISOString(), inLanguage: post.language, author: { "@type": "Person", name: post.author.username, url: `${siteUrl}/authors/${post.author.id}` }, publisher: { "@type": "Organization", name: "星屿日志", logo: { "@type": "ImageObject", url: `${siteUrl}/images/poster.jpg` } }, mainEntityOfPage: `${siteUrl}/posts/${post.slug}`, wordCount: locked ? undefined : post.content.length, isAccessibleForFree: post.visibility === "public" },
+    { "@context": "https://schema.org", "@type": "Article", headline: post.seoTitle || post.title, description: post.seoDescription || post.excerpt, image: [new URL(shareImage, siteUrl).href], datePublished: publishDate.toISOString(), dateModified: post.updatedAt.toISOString(), inLanguage: post.language, author: { "@type": "Person", name: post.author.username, url: `${siteUrl}/authors/${post.author.id}` }, publisher: { "@type": "Organization", name: "星屿日志", logo: { "@type": "ImageObject", url: `${siteUrl}/images/poster.jpg` } }, mainEntityOfPage: `${siteUrl}/posts/${post.slug}`, wordCount: locked ? undefined : post.content.length, isAccessibleForFree: post.visibility === "public" },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "首页", item: siteUrl }, { "@type": "ListItem", position: 2, name: "文章", item: `${siteUrl}/archive` }, { "@type": "ListItem", position: 3, name: post.title, item: `${siteUrl}/posts/${post.slug}` }] },
   ];
   return <>
@@ -77,7 +80,7 @@ export default async function PostPage({ params }: Props) {
         <nav className="mb-8 flex flex-wrap items-center gap-2 text-[11px] text-white/35" aria-label="面包屑"><Link href="/" className="flex items-center gap-1 hover:text-white"><Home size={12} />首页</Link><ChevronRight size={11} /><Link href="/archive" className="hover:text-white">文章</Link>{post.series && <><ChevronRight size={11} /><Link href={`/series/${post.series.slug}`} className="hover:text-white">{post.series.title}</Link></>}<ChevronRight size={11} /><span className="max-w-[240px] truncate text-white/60">{post.title}</span></nav>
         <div className="mx-auto max-w-4xl text-center"><div className="mb-5 flex flex-wrap items-center justify-center gap-2">{post.category && <Link href={`/categories/${post.category.slug}`} className="flex items-center gap-1 rounded-full bg-cyan-300/10 px-3 py-1.5 text-[11px] text-cyan-200"><Folder size={11} />{post.category.name}</Link>}{post.visibility !== "public" && <span className="rounded-full bg-amber-300/10 px-3 py-1.5 text-[11px] text-amber-200">{post.visibility === "password" ? "密码访问" : post.visibility === "login" ? "登录可见" : "私密"}</span>}{post.tags.map(({ tag }) => <Link key={tag.id} href={`/tags/${tag.slug}`} className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-white/55 hover:text-white">#{tag.name}</Link>)}</div><h1 className="text-shadow font-display text-3xl font-semibold leading-tight text-white md:text-5xl md:leading-[1.35]">{post.title}</h1><p className="mx-auto mt-6 max-w-2xl text-sm leading-7 text-white/45">{post.excerpt}</p><div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-white/40"><Link href={`/authors/${post.author.id}`} className="flex items-center gap-1 hover:text-white"><UserRound size={13} />{post.author.username}</Link><time className="flex items-center gap-1" dateTime={publishDate.toISOString()}><CalendarDays size={13} />{publishDate.toLocaleDateString("zh-CN")}</time><span className="flex items-center gap-1"><Clock3 size={13} />约 {post.readingTime} 分钟</span><span className="flex items-center gap-1"><Eye size={13} />{post.views + (locked ? 0 : 1)} 阅读</span>{post.allowComments && <a href="#comments" className="flex items-center gap-1 hover:text-white"><MessageCircle size={13} />{post._count.comments} 评论</a>}</div></div>
       </header>
-      <div className="section-shell"><div className="relative mx-auto mb-10 aspect-[21/9] max-w-6xl overflow-hidden rounded-[28px] border border-white/10 shadow-2xl">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={asset(post.cover || "/images/poster.jpg")} alt={`${post.title} 封面`} className="h-full w-full object-cover" fetchPriority="high" /><div className="absolute inset-0 bg-gradient-to-t from-[#0c0f26]/40 to-transparent" /></div>
+      <div className="section-shell"><div className="relative mx-auto mb-10 aspect-[21/9] max-w-6xl overflow-hidden rounded-[28px] border border-white/10 shadow-2xl"><CoverMedia src={post.cover || "/images/poster.jpg"} alt={`${post.title} 封面`} className="h-full w-full object-cover" eager fetchPriority="high" /><div className="absolute inset-0 bg-gradient-to-t from-[#0c0f26]/40 to-transparent" /></div>
         {locked ? <PostAccessGate postId={post.id} title={post.title} loginOnly={loginLocked} nextPath={`/posts/${post.slug}`} /> : <>
           <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[minmax(0,1fr)_220px]"><div className="min-w-0"><div className="article-paper glass-panel rounded-[28px] p-6 md:p-10 lg:p-12"><ArticleReader content={post.content} galleries={post.galleries} />
             {post.attachments.length > 0 && <section className="mt-10 rounded-2xl border border-white/10 bg-white/[.03] p-5" aria-labelledby="attachments-title"><h2 id="attachments-title" className="flex items-center gap-2 text-base font-semibold"><ArrowDownToLine size={18} />文章附件</h2><ul className="mt-4 space-y-2">{post.attachments.map((attachment) => <li key={attachment.id}><a href={`/api/v1/attachments/${attachment.id}/download`} className="flex items-center gap-3 rounded-xl border border-white/10 p-3 text-sm transition hover:border-violet-300/30 hover:bg-white/5"><File size={18} className="shrink-0 text-violet-300" /><span className="min-w-0 flex-1"><span className="block truncate">{attachment.name}</span><span className="mt-1 block text-[10px] opacity-45">{attachment.mimeType} · {formatBytes(attachment.size)} · {attachment.downloads} 次下载</span></span><Download size={16} /></a></li>)}</ul></section>}

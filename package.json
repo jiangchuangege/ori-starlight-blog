@@ -1,6 +1,6 @@
 {
   "name": "ori-starlight-blog",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "A production-oriented anime personal blog with Next.js, Prisma and an immersive Ori experience.",
   "engines": {

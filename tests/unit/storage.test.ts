@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createSignedUploadUrl, localPathFor, matchesMagic, validateUpload } from "../../src/lib/storage";
+import { createSignedUploadUrl, localPathFor, matchesMagic, validateUpload, validateUploadMeta } from "../../src/lib/storage";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -26,6 +26,15 @@ describe("上传验证与路径安全", () => {
     await expect(validateUpload(new File([bytes], "pixel.jpg", { type: "image/png" }))).rejects.toThrow("扩展名");
     await expect(validateUpload(new File([new TextEncoder().encode("bad")], "pixel.png", { type: "image/png" }))).rejects.toThrow("内容");
     await expect(validateUpload(new File(["<svg></svg>"], "icon.svg", { type: "image/svg+xml" }))).rejects.toThrow("不支持");
+  });
+
+  it("validateUploadMeta 不读取字节即可校验类型/扩展名/大小", () => {
+    expect(validateUploadMeta("clip.mp4", "video/mp4", 50 * 1024 * 1024)).toMatchObject({ type: "video", extension: "mp4" });
+    expect(validateUploadMeta("song.mp3", "audio/mp3", 1024)).toMatchObject({ type: "audio", mimeType: "audio/mpeg" });
+    expect(() => validateUploadMeta("big.mp4", "video/mp4", 201 * 1024 * 1024)).toThrow("不能超过");
+    expect(() => validateUploadMeta("clip.png", "video/mp4", 1024)).toThrow("扩展名");
+    expect(() => validateUploadMeta("icon.svg", "image/svg+xml", 1024)).toThrow("不支持");
+    expect(() => validateUploadMeta("empty.mp4", "video/mp4", 0)).toThrow("空文件");
   });
 
   it("为当前 bucket 的附件生成两分钟签名下载地址", async () => {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowUpRight, Clock3, Eye, Heart, LockKeyhole, MessageCircle, Pin } from "lucide-react";
 import type { PostCardData } from "@/types";
-import { asset } from "./assets";
+import { CoverMedia } from "./cover-media";
 
 function postTags(post: PostCardData) {
   return (post.tags || []).map((item) => "tag" in item ? item.tag : item);
@@ -14,8 +14,7 @@ export function PostCard({ post, index = 0, layout = "card" }: { post: PostCardD
   const date = new Date(post.publishedAt || post.createdAt || Date.now());
   return <motion.article layout initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: .45, delay: Math.min(index * .06, .25) }} className={`glass-panel card-shine group overflow-hidden rounded-[24px] transition duration-300 hover:-translate-y-1 hover:border-violet-300/25 ${layout === "list" ? "grid sm:grid-cols-[230px_1fr]" : ""}`}>
     <Link href={`/posts/${post.slug}`} className={`relative block overflow-hidden ${layout === "list" ? "min-h-[190px]" : "aspect-[16/9]"}`} tabIndex={-1} aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={asset(post.cover || "/images/poster.jpg")} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+      <CoverMedia src={post.cover || "/images/poster.jpg"} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#10132b]/80 via-transparent to-transparent" />
       {post.pinned && <span className="absolute left-4 top-4 flex items-center gap-1 rounded-full bg-violet-500/85 px-3 py-1 text-[10px] text-white"><Pin size={11} />置顶</span>}
       {post.visibility && post.visibility !== "public" && <span className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-slate-950/70 px-3 py-1 text-[10px] text-amber-100"><LockKeyhole size={11} />{post.visibility === "password" ? "密码访问" : post.visibility === "login" ? "登录可见" : "私密"}</span>}
