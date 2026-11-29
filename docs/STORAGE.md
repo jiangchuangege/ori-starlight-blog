@@ -259,14 +259,15 @@ export async function uploadFile(file, onProgress, endpoint = "/media", extra) {
 - 视频（mp4/webm/ogg）→ `<video muted loop playsInline preload="metadata">`；
 - 静态图 / GIF / WebP 动图 → `<img>`，动图由浏览器原生播放。
 
-省流量设计：
+播放与省流量设计：
 
-- `preload="metadata"` 只预取文件头，不预加载整个视频；
-- `IntersectionObserver` 控制播放：进入视口才 `play()`，离开视口 `pause()`，停止继续下载；
-- `loop` 在已缓冲数据内循环，不会重新下载；
+- 列表/卡片场景（`hoverPlay`）：默认只显示首帧，**桌面端鼠标悬停整张卡片才播放、移开暂停**；触屏设备进入视口才播放。`preload="metadata"` 只预取文件头，不预加载整个视频；
+- 文章详情页封面（`eager`）：直接自动播放；后台缩略图（`static`）只显示首帧不播放；
+- 全局单视频解码限制：同一时刻只允许一个封面视频解码播放，避免首页多个视频同时播放把 CPU/GPU 打满；
+- `loop` 在已缓冲数据内循环，不会重新下载；页面切到后台时自动暂停；
 - 列表卡片 key 稳定，`<video>` 不会卸载重建，不触发重复请求。
 
-> 注意：流量成本来自 COS 的**公网下行流量费**，不是「重复加载」。访客看一次视频就下载一次。要控制成本，应在上传前压缩视频（720p、合理码率、5–15MB），或在 COS 前面加 CDN 降低单价。具体见 [PERFORMANCE.md](PERFORMANCE.md)。
+> 注意：流量成本来自 COS 的**公网下行流量费**，不是「重复加载」。访客看一次视频就下载一次。要控制成本，应在上传前压缩视频（720p、合理码率、2–5MB），或在 COS 前面加 CDN 降低单价。具体见 [PERFORMANCE.md](PERFORMANCE.md)。
 
 ---
 
