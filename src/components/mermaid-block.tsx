@@ -12,6 +12,15 @@ function clamp(v: number, min: number, max: number) {
   return Math.min(max, Math.max(min, v));
 }
 
+/** 从 svg 字符串里提取 viewBox 的宽高比（width / height），用于 contain 适配 */
+function getViewBoxRatio(svg: string): number {
+  const m = svg.match(/viewBox=["']([\d.\s]+)["']/);
+  if (!m) return 16 / 9;
+  const parts = m[1].trim().split(/\s+/).map(Number);
+  if (parts.length < 4 || !parts[2] || !parts[3]) return 16 / 9;
+  return parts[2] / parts[3];
+}
+
 /**
  * 渲染 Mermaid 代码块为 SVG，并支持点击放大查看（滚轮缩放 + 拖动平移）。
  * - 动态 import mermaid，只在页面出现 mermaid 图时才加载，不影响首屏。
@@ -29,6 +38,7 @@ export function MermaidBlock({ chart }: { chart: string }) {
   const [zoom, setZoom] = useState({ s: 1, x: 0, y: 0 });
   const dragRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [baseSize, setBaseSize] = useState<{ w: number; h: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,6 +128,26 @@ export function MermaidBlock({ chart }: { chart: string }) {
     if (open) reset();
   }, [open, reset]);
 
+  // 打开查看器时，按 viewBox 比例把图 contain 到 90vw × 78vh，得到最大化的基础尺寸
+  useEffect(() => {
+    if (!open || !svg) return;
+    const ratio = getViewBoxRatio(svg);
+    const calc = () => {
+      const maxW = window.innerWidth * 0.9;
+      const maxH = window.innerHeight * 0.78;
+      let w = maxW;
+      let h = w / ratio;
+      if (h > maxH) {
+        h = maxH;
+        w = h * ratio;
+      }
+      setBaseSize({ w: Math.round(w), h: Math.round(h) });
+    };
+    calc();
+    window.addEventListener("resize", calc);
+    return () => window.removeEventListener("resize", calc);
+  }, [open, svg]);
+
   if (error) {
     return (
       <div className="not-prose my-4 overflow-x-auto rounded-lg border border-red-400/30 bg-red-500/5 p-3">
@@ -158,12 +188,14 @@ export function MermaidBlock({ chart }: { chart: string }) {
       {/* 放大查看器：滚轮缩放 + 拖动平移 */}
       {open && (
         <div
-          className="fixed inset-0 z-[90] flex flex-col bg-black/90 backdrop-blur"
+          className="fixed inset-0 z-[90] flex flex-col bg-black"
           role="dialog"
           aria-modal="true"
           aria-label="架构图放大查看"
           onClick={() => setOpen(false)}
         >
+          {/* svg 撑满已精确计算尺寸的容器，按 viewBox 比例渲染 */}
+          <style>{`.mermaid-viewer-svg svg{width:100%!important;height:100%!important;display:block;}`}</style>
           <div
             className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-white"
             onClick={(e) => e.stopPropagation()}
@@ -201,11 +233,11 @@ export function MermaidBlock({ chart }: { chart: string }) {
               <div
                 className="mermaid-viewer-svg"
                 style={{
+                  width: baseSize?.w,
+                  height: baseSize?.h,
                   transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`,
                   transformOrigin: "center center",
                   transition: dragging ? "none" : "transform 0.15s ease",
-                  maxWidth: "90vw",
-                  maxHeight: "78vh",
                 }}
                 dangerouslySetInnerHTML={{ __html: svg }}
               />
