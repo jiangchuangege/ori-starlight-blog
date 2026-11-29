@@ -13,7 +13,6 @@ model User {
   username      String           @unique
   email         String           @unique
   passwordHash  String
-  displayName   String           @default("")
   role          String           @default("editor")
   status        String           @default("active")
   avatar        String?

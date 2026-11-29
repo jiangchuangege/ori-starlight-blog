@@ -181,14 +181,12 @@ export async function findOrCreateOAuthUser(
 
   const username = await uniqueUsername(provider, providerAccountId, profile.nickname);
   const email = `${provider}_${providerAccountId}@oauth.local`;
-  const displayName = profile.nickname || username;
   const passwordHash = await bcrypt.hash(randomBytes(24).toString("hex"), 12);
 
   const created = await prisma.user.create({
     data: {
       username,
       email,
-      displayName,
       avatar: profile.avatar || null,
       passwordHash,
       role: "user",

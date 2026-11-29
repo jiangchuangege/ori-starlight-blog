@@ -10,7 +10,6 @@
 ### Changed
 
 - `scripts/ensure-db.mjs`：已有库不再整体跳过 DDL，改为**幂等补建缺失的表**（已有对象的报错忽略），并校验最新表存在，避免后续版本加表在生产建不出来。
-- 修正 `User.displayName` 字段在 `schema.prisma`（sqlite）与 `schema.postgresql.prisma` 中缺失的预存漂移，三端 schema 对齐。
 
 ### Docs
 
