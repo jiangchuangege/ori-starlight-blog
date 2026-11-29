@@ -607,6 +607,7 @@ S3_SECRET_ACCESS_KEY=...
 - `S3_FORCE_PATH_STYLE=false` 表示 `https://bucket.cos.region.myqcloud.com/key`；留空时若设置了 `S3_ENDPOINT` 会默认走 path-style，COS 会 403/404。
 - 私有桶下载走 120 秒签名 URL；公开桶直接返回 `S3_PUBLIC_URL + key`。
 - 桶策略建议「公有读私有写」：验证方法——请求不存在的对象返回 `404` 而不是 `403`。
+- 换供应商（COS / OSS / R2 / MinIO / AWS S3）**只改 `S3_*` 环境变量，不改代码**；阿里云 OSS 的 endpoint 与 `S3_PUBLIC_URL` 与 COS 不同，详见 [STORAGE.md 第 6 节](STORAGE.md#6-怎么修改存储配置--切换到其他-s3-兼容存储)。
 
 ### 9.3 大文件直传对象存储（绕过运行时请求体上限）
 

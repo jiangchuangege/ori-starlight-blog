@@ -17,6 +17,7 @@
 ### Docs
 
 - README 封面说明、环境变量说明、文档索引同步更新；ARCHITECTURE-ZH 新增「大文件直传」小节并链接 STORAGE.md。
+- STORAGE.md 新增「修改存储配置 / 切换到其他 S3 兼容存储（阿里云 OSS）」章节：COS↔OSS 变量对照、OSS endpoint/公有读域名差异、RAM 最小权限策略、OSS CORS 配置与验证、切换后验证清单。
 
 ## 1.0.0 - 2026-11-29
 

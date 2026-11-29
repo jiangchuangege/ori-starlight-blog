@@ -1,10 +1,11 @@
 # 文件存储与对象存储接入（腾讯云 COS）
 
-本文档覆盖三件事：
+本文档覆盖四件事：
 
 1. **对象存储（腾讯云 COS）的开通方式** —— 从建桶到拿到可用的最小权限密钥。
 2. **大文件（mp4 视频等）直传对象存储的实现原理** —— 为什么小文件走服务器中转、大文件走浏览器直传，以及完整链路。
 3. **跨域访问（CORS）的配置方式** —— 直传必须的前置条件、具体填什么、如何验证是否生效。
+4. **修改存储配置 / 切换到其他供应商（如阿里云 OSS）** —— 只改环境变量的方法、OSS 的差异与踩坑。
 
 > 适用版本：v1.1.0 起。相关源码：[storage.ts](../src/lib/storage.ts)、[presign/route.ts](../src/app/api/v1/media/presign/route.ts)、[complete/route.ts](../src/app/api/v1/media/complete/route.ts)、[admin/api.ts](../src/components/admin/api.ts)、[cover-media.tsx](../src/components/cover-media.tsx)。
 
@@ -361,7 +362,107 @@ $resp = Invoke-WebRequest -Uri $url -Method Options -Headers @{
 
 ---
 
-## 6. 相关文档
+## 6. 怎么修改存储配置 / 切换到其他 S3 兼容存储
+
+### 6.1 配置只有一处：环境变量
+
+项目统一使用 AWS SDK v3 的 **S3 协议**，`storage.ts` 只读取下列环境变量，**没有写死任何供应商**。因此：
+
+> 换存储供应商 = 改这几个环境变量 → 重启 / 重新部署，**不需要改代码**。
+
+配置存在两处，按运行环境改：
+
+| 运行环境 | 配置位置 | 改完如何生效 |
+| --- | --- | --- |
+| 本地开发 | 项目根目录 `.env` | 重启 `npm run dev` |
+| 线上（托管平台） | 运行时变量：`STORAGE_DRIVER` 可放 `execution_config.json`；`S3_*` 密钥内联在部署源的 `build.sh` / `run.sh` | 重新部署 |
+
+> 线上为什么这么放：平台会拒绝把 `S3_SECRET_ACCESS_KEY` 等密钥写进 `execution_config.json`（报 `SERVICE_993511`），所以密钥必须内联在 `build.sh` / `run.sh`；`execution_config.json` 只放非敏感键。详见 [ARCHITECTURE-ZH.md 第 15 章](ARCHITECTURE-ZH.md#15-部署到线上)。
+
+### 6.2 腾讯云 COS ↔ 阿里云 OSS 对照
+
+| 变量 | 腾讯云 COS（当前） | 阿里云 OSS（替换值示例） |
+| --- | --- | --- |
+| `STORAGE_DRIVER` | `s3` | `s3`（不变） |
+| `S3_REGION` | `ap-guangzhou` | `cn-hangzhou`（按桶实际地域） |
+| `S3_ENDPOINT` | `https://cos.ap-guangzhou.myqcloud.com` | `https://s3.oss-cn-hangzhou.aliyuncs.com` |
+| `S3_BUCKET` | `111-1310044549` | `你的桶名` |
+| `S3_PUBLIC_URL` | `https://111-1310044549.cos.ap-guangzhou.myqcloud.com` | `https://你的桶名.oss-cn-hangzhou.aliyuncs.com` |
+| `S3_FORCE_PATH_STYLE` | `false` | `false`（不变） |
+| `S3_ACCESS_KEY_ID` | 腾讯云子账号 SecretId | 阿里云 RAM 用户 AccessKey ID |
+| `S3_SECRET_ACCESS_KEY` | 腾讯云子账号 SecretKey | 阿里云 RAM 用户 AccessKey Secret |
+
+### 6.3 阿里云 OSS 必知的 5 个坑
+
+1. **Endpoint 必须用 S3 专用域名**：`https://s3.oss-{region}.aliyuncs.com`，**不是**普通的 `https://oss-{region}.aliyuncs.com`。用错域名会签名失败或 404。
+2. **`S3_PUBLIC_URL` 用普通 OSS 域名**：`https://{桶名}.oss-{region}.aliyuncs.com`。这是访客读取图片/视频的地址，与第 1 点的 API endpoint 不同，不要混用。
+3. **必须显式设置 `S3_PUBLIC_URL`**：不设置时代码会回退到 AWS 域名 `https://{桶}.s3.{region}.amazonaws.com`，在 OSS 上不可用。
+4. **密钥必须是 OSS 的 RAM AccessKey**：AWS 账号密钥与阿里云完全独立，不能混用；服务器时钟与 OSS 相差超过 15 分钟会报 `SignatureDoesNotMatch`。
+5. **Node.js SDK v3 无需额外配置**：本项目用的 `@aws-sdk/client-s3` v3 默认走 Signature V4 且**不使用 chunked 编码**，正好符合 OSS 要求。（Python 的 boto3 才是特例，必须改用 Signature V2；本项目不受影响。）
+
+> 已实测：`{桶名}.s3.oss-cn-hangzhou.aliyuncs.com`（虚拟主机风格，预签名 PUT 使用）可正常解析。`S3_FORCE_PATH_STYLE` 保持 `false` 即可。
+
+### 6.4 阿里云 OSS 的 CORS（大文件直传必需）
+
+和 COS 一样，浏览器直传需要桶允许你站点的跨域请求：
+
+1. OSS 控制台 → 你的桶 → **数据安全**（或**权限管理**）→ **跨域设置 CORS** → **创建规则**。
+2. 填写：
+
+| 字段 | 值 |
+| --- | --- |
+| 来源 Sources | `https://你的站点域名`（末尾不带 `/`；本地开发另加 `http://localhost:3000`） |
+| 允许 Methods | 勾选 `PUT`、`GET`、`HEAD`、`POST` |
+| 允许 Headers | `*` |
+| 暴露 Headers | `ETag` |
+| 缓存时间 | `600` |
+
+3. 保存后，用第 [4.3 节](#43-验证是否生效) 的 `OPTIONS` 预检验证，把 URL 换成 `https://你的桶名.oss-cn-hangzhou.aliyuncs.com/任意key`。
+
+### 6.5 阿里云 RAM 最小权限策略
+
+创建 RAM 用户时，授予**只针对单个桶**的对象级权限（不授予跨桶、不授予桶级 CORS 配置权限）：
+
+```json
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:PutObject",
+        "oss:GetObject",
+        "oss:HeadObject",
+        "oss:DeleteObject",
+        "oss:AbortMultipartUpload",
+        "oss:ListParts"
+      ],
+      "Resource": [
+        "acs:oss:*:*:你的桶名",
+        "acs:oss:*:*:你的桶名/*"
+      ]
+    }
+  ]
+}
+```
+
+> 与 COS 同理，这条策略**不含 `oss:PutBucketCors`**，所以 CORS 需要在控制台用主账号配置（见 6.4）。
+
+### 6.6 切换后的验证清单
+
+- [ ] 后台传一张小图（≤9MB）：走 multipart，桶内出现对象，返回 URL 能直接打开（验证写权限 + 公有读）。
+- [ ] 后台传一个 >9MB 的 mp4：走直传，`presign` 成功、`PUT` 200、`complete` 返回 201。
+- [ ] 前台文章页封面视频能播放。
+- [ ] 删除媒体时对象从桶中被删除（验证 `DeleteObject` 权限）。
+- [ ] 失败对照：`403` → 密钥/策略；`SignatureDoesNotMatch` → 密钥错或时钟偏差；`NoSuchBucket`/`404` → region/endpoint 与桶不匹配；直传失败 → CORS 未配置。
+
+### 6.7 如果目标存储不支持 S3 协议
+
+少数存储（或某些旧接口）不提供 S3 兼容 API。这种情况下**改环境变量无效**，需要在 `src/lib/storage.ts` 增加适配层（实现 `PutObject` / `HeadObject` / `DeleteObject` 与预签名逻辑），属于代码改动而非配置。当前支持范围：所有 S3 兼容服务（COS、OSS、R2、MinIO、AWS S3 等）。
+
+---
+
+## 7. 相关文档
 
 - [架构总览（文件存储章节）](ARCHITECTURE-ZH.md#9-文件存储本地--s3-兼容)
 - [部署手册](DEPLOYMENT.md)
