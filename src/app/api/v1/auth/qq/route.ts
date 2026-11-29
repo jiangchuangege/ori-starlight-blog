@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { createOAuthState, getOAuthConfig, qqAuthorizeUrl, siteOrigin } from "@/lib/oauth";
+import { createOAuthState, appRedirectUrl, getOAuthConfig, qqAuthorizeUrl, siteOrigin } from "@/lib/oauth";
 
 export const runtime = "nodejs";
 
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
 
   const config = await getOAuthConfig("qq");
   if (!config) {
-    return NextResponse.redirect(new URL(`${LOGIN}?error=oauth_unavailable`, request.url));
+    return NextResponse.redirect(appRedirectUrl(`${LOGIN}?error=oauth_unavailable`));
   }
 
   const state = await createOAuthState({ provider: "qq", next });

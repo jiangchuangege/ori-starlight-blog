@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import {
+  appRedirectUrl,
   consumeOAuthState,
   findOrCreateOAuthUser,
   getOAuthConfig,
@@ -20,8 +21,8 @@ export const runtime = "nodejs";
 const COOKIE = "oauth_state";
 const LOGIN = "/login";
 
-function redirectLogin(request: NextRequest, error: string) {
-  return NextResponse.redirect(new URL(`${LOGIN}?error=${encodeURIComponent(error)}`, request.url));
+function redirectLogin(error: string) {
+  return NextResponse.redirect(appRedirectUrl(`${LOGIN}?error=${encodeURIComponent(error)}`));
 }
 
 async function clearStateCookie() {
@@ -43,22 +44,22 @@ export async function GET(request: NextRequest) {
   // QQ 侧取消/拒绝：error=access_denied
   if (qqError) {
     await clearStateCookie();
-    return redirectLogin(request, "oauth_denied");
+    return redirectLogin("oauth_denied");
   }
 
   const meta = await consumeOAuthState(state);
   await clearStateCookie();
   if (!meta || meta.provider !== "qq") {
-    return redirectLogin(request, "oauth_state");
+    return redirectLogin("oauth_state");
   }
 
   const config = await getOAuthConfig("qq");
-  if (!config) return redirectLogin(request, "oauth_unavailable");
+  if (!config) return redirectLogin("oauth_unavailable");
 
   try {
     await enforceRateLimit(`oauth:qq:ip:${getClientIp(request)}`, 20, 60_000);
 
-    if (!code) return redirectLogin(request, "oauth_failed");
+    if (!code) return redirectLogin("oauth_failed");
     const redirectUri = `${siteOrigin()}/api/v1/auth/qq/callback`;
     const tokens = await qqExchangeCode(code, redirectUri, config.clientId, config.clientSecret);
     const { openid } = await qqMe(tokens.accessToken);
@@ -75,7 +76,7 @@ export async function GET(request: NextRequest) {
         detail: { provider: "qq", isNew },
         request,
       }).catch(() => {});
-      return NextResponse.redirect(new URL(`${LOGIN}?pending=1`, request.url));
+      return NextResponse.redirect(appRedirectUrl(`${LOGIN}?pending=1`));
     }
 
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
@@ -90,9 +91,9 @@ export async function GET(request: NextRequest) {
     }).catch(() => {});
 
     const next = meta.next && meta.next.startsWith("/") && !meta.next.startsWith("//") ? meta.next : "/";
-    return NextResponse.redirect(new URL(next, request.url));
+    return NextResponse.redirect(appRedirectUrl(next));
   } catch (error) {
     console.error("[oauth:qq] callback failed:", error);
-    return redirectLogin(request, "oauth_failed");
+    return redirectLogin("oauth_failed");
   }
 }

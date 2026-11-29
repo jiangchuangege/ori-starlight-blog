@@ -19,6 +19,16 @@ export function siteOrigin(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 }
 
+/**
+ * 把站内相对路径拼成公网绝对 URL。
+ * Route Handler 里 request.url 是函数运行时的内部地址（0.0.0.0:8000），
+ * 直接 new URL(path, request.url) 会把 Location 写成内部地址导致浏览器打不开，
+ * 所以站内跳转一律用公网 origin 拼接。
+ */
+export function appRedirectUrl(path: string): string {
+  return new URL(path, siteOrigin() || "http://localhost:3000").toString();
+}
+
 /** 读取某供应商的 OAuth 配置；未启用或缺少密钥时返回 null。 */
 export async function getOAuthConfig(provider: OAuthProvider) {
   const enabled = (await getSetting(`${provider}OAuthEnabled`)) === "true";
