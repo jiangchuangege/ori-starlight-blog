@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+
+- 实现 **QQ 第三方登录**：新增 `GET /api/v1/auth/qq`（跳转 QQ 授权）与 `GET /api/v1/auth/qq/callback`（换 token、取资料、自动建号/登录），登录页在开关开启时显示「使用 QQ 登录」按钮；state 用 Redis 一次性消费防 CSRF。
+- 新增 `OAuthAccount` 表存储第三方账号绑定关系（provider + openid 唯一），与 `User` 级联。
+
+### Changed
+
+- `scripts/ensure-db.mjs`：已有库不再整体跳过 DDL，改为**幂等补建缺失的表**（已有对象的报错忽略），并校验最新表存在，避免后续版本加表在生产建不出来。
+- 修正 `User.displayName` 字段在 `schema.prisma`（sqlite）与 `schema.postgresql.prisma` 中缺失的预存漂移，三端 schema 对齐。
+
+### Docs
+
+- README 新增「第三方登录（QQ）」配置指引；原「OAuth 未实现」占位说明改为「QQ 已实现，GitHub/Google/微信仍为预留」。
+
 ## 1.1.0 - 2026-11-30
 
 ### Added

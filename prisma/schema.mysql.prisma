@@ -28,8 +28,27 @@ model User {
   histories     ReadingHistory[]
   bio           String           @default("") @db.VarChar(768)
   socialLinks   String           @default("{}") @db.VarChar(768)
+  oauthAccounts OAuthAccount[]
 
   @@index([status, deletedAt])
+}
+
+model OAuthAccount {
+  id                String    @id @default(cuid())
+  userId            String
+  provider          String    @db.VarChar(32)
+  providerAccountId String    @db.VarChar(255)
+  accessToken       String?   @db.LongText
+  refreshToken      String?   @db.LongText
+  expiresAt         DateTime?
+  profile           String?   @db.LongText
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Post {

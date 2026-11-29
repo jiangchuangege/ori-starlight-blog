@@ -51,17 +51,6 @@ if (generatedFor && generatedFor !== provider) {
 const { PrismaClient } = await import("@prisma/client");
 const prisma = new PrismaClient();
 
-// Existing installs (tables already created) skip the DDL entirely: faster cold
-// starts and no dependency on DDL succeeding on every boot.
-try {
-  await prisma.setting.count();
-  console.log("[ensure-db] schema already present, skipping DDL");
-  await prisma.$disconnect();
-  process.exit(0);
-} catch {
-  // Fall through to the bootstrap DDL below.
-}
-
 function statements(source) {
   return source
     .replace(/^\s*--.*$/gm, "")
@@ -85,22 +74,58 @@ function idempotent(statement) {
   return statement;
 }
 
-let applied = 0;
-let skipped = 0;
-for (const statement of statements(readFileSync(ddlPath, "utf8"))) {
-  const sql = idempotent(statement);
-  try {
-    await prisma.$executeRawUnsafe(sql);
-    applied += 1;
-  } catch (error) {
-    if (BENIGN.test(String(error?.message || error))) {
-      skipped += 1;
-      continue;
+async function applyDdl(source, { tolerant = false } = {}) {
+  let applied = 0;
+  let skipped = 0;
+  let failed = 0;
+  for (const statement of statements(source)) {
+    const sql = idempotent(statement);
+    try {
+      await prisma.$executeRawUnsafe(sql);
+      applied += 1;
+    } catch (error) {
+      const msg = String(error?.message || error);
+      if (BENIGN.test(msg)) {
+        skipped += 1;
+        continue;
+      }
+      if (tolerant) {
+        failed += 1;
+        console.warn(`[ensure-db] best-effort skip (existing install): ${msg.slice(0, 160)}`);
+        continue;
+      }
+      console.error("[ensure-db] failed statement:\n" + sql.slice(0, 500));
+      throw error;
     }
-    console.error("[ensure-db] failed statement:\n" + sql.slice(0, 500));
-    throw error;
   }
+  return { applied, skipped, failed };
 }
 
-console.log(`[ensure-db] provider=${provider} schema applied: ${applied} created, ${skipped} already existed`);
+const ddlSource = readFileSync(ddlPath, "utf8");
+
+// Existing installs: most objects already exist, but tables added in later
+// releases (e.g. OAuthAccount) must still be created. Apply the DDL best-effort
+// (pre-existing-object errors are expected and skipped), then verify the newest
+// table really exists so a silent failure fails the boot loudly instead of
+// surfacing as a runtime 500.
+try {
+  await prisma.setting.count();
+  console.log("[ensure-db] schema already present, ensuring any new tables exist (best-effort)");
+  const r = await applyDdl(ddlSource, { tolerant: true });
+  console.log(`[ensure-db] existing-install sync: ${r.applied} applied, ${r.skipped} existed, ${r.failed} skipped-on-error`);
+  try {
+    await prisma.oauthAccount.count();
+  } catch (verifyError) {
+    console.error("[ensure-db] OAuthAccount table missing after sync:", String(verifyError?.message || verifyError).slice(0, 200));
+    await prisma.$disconnect();
+    process.exit(1);
+  }
+  await prisma.$disconnect();
+  process.exit(0);
+} catch {
+  // Fresh install: fall through to strict DDL application below.
+}
+
+const r = await applyDdl(ddlSource);
+console.log(`[ensure-db] provider=${provider} schema applied: ${r.applied} created, ${r.skipped} already existed`);
 await prisma.$disconnect();

@@ -4,15 +4,34 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LoaderCircle, Lock, Mail, Sparkles, User } from "lucide-react";
 
-export function AccountForms({ registrationEnabled, nextPath }: { registrationEnabled: boolean; nextPath: string }) {
+const OAUTH_ERROR_TEXT: Record<string, string> = {
+  oauth_unavailable: "第三方登录暂未开启或未配置",
+  oauth_state: "登录状态已失效，请重试",
+  oauth_denied: "已取消 QQ 授权",
+  oauth_failed: "QQ 登录失败，请稍后重试",
+};
+
+export function AccountForms({
+  registrationEnabled,
+  qqEnabled,
+  nextPath,
+  oauthError,
+  pending,
+}: {
+  registrationEnabled: boolean;
+  qqEnabled: boolean;
+  nextPath: string;
+  oauthError: string | null;
+  pending: boolean;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [form, setForm] = useState({ username: "", email: "", password: "" });
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState(pending ? "QQ 登录成功，账号正在等待管理员审核，通过后即可登录。" : "");
+  const [error, setError] = useState(oauthError ? OAUTH_ERROR_TEXT[oauthError] || "QQ 登录失败，请稍后重试" : "");
   function update(key: keyof typeof form, value: string) { setForm((current) => ({ ...current, [key]: value })); setError(""); }
   function switchMode(next: "login" | "register") { setMode(next); setError(""); setMessage(""); setShowPassword(false); }
   async function submit(event: FormEvent) {
@@ -87,6 +106,23 @@ export function AccountForms({ registrationEnabled, nextPath }: { registrationEn
           {loading ? "正在提交…" : isLogin ? "登录" : "创建账号"}
         </button>
       </form>
+
+      {qqEnabled && (
+        <>
+          <div className="my-5 flex items-center gap-3 text-[10px] uppercase tracking-widest text-white/35">
+            <span className="h-px flex-1 bg-white/10" />
+            或
+            <span className="h-px flex-1 bg-white/10" />
+          </div>
+          <a
+            href={`/api/v1/auth/qq?next=${encodeURIComponent(nextPath)}`}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.06] py-3 text-sm text-white/90 transition hover:bg-white/[.1] hover:text-white"
+          >
+            <span className="grid h-5 w-7 place-items-center rounded-md bg-sky-500/90 text-[10px] font-bold text-white">QQ</span>
+            使用 QQ 登录
+          </a>
+        </>
+      )}
 
       <div className="mt-6 space-y-2 text-center text-xs">
         {registrationEnabled ? (

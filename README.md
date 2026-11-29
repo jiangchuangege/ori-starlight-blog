@@ -89,10 +89,27 @@ HTTPS、Nginx、回滚与灾备详见 [部署文档](docs/DEPLOYMENT.md)。API�
 | `S3_ACCESS_KEY_ID/SECRET_ACCESS_KEY` | S3 时 | 对象存储密钥，仅放环境变量 |
 | `ALLOWED_ORIGINS` | 否 | 允许跨域来源，逗号分隔；默认同源 |
 | `SMTP_*` | 邮件时 | 邮件服务预留配置 |
-| `GITHUB/GOOGLE_CLIENT_*` | 否 | OAuth 配置字段预留；当前仓库未交付完整 OAuth 回调路由，保存配置不等于已连通 |
+| OAuth（QQ/GitHub/Google/微信） | 否 | QQ 登录已实现，在「后台 → 注册与集成」填 Client ID/Secret 并开启即可；GitHub/Google/微信仅预留配置字段，回调路由未交付，保存不等于已连通 |
 | `REDIS_URL` | 否 | 配置后启用分布式缓存、限流计数与调度器锁；不配置则自动降级为单进程内存实现 |
 
 `.env`、凭据和备份不得提交到 Git。密钥轮换与恢复流程见安全文档。对象存储开通、最小权限子账号、以及**大文件直传所需的 CORS 跨域配置**见 [STORAGE.md](docs/STORAGE.md)。
+
+## 第三方登录（QQ）
+
+QQ 登录已内置可用；GitHub / Google / 微信目前只预留了配置字段，尚未交付回调路由。
+
+1. 在 [QQ 互联](https://connect.qq.com) 创建「网站应用」，站点域名需与线上一致（QQ 通常要求域名已备案）。
+2. 回调地址**精确**填写：`https://你的域名/api/v1/auth/qq/callback`（必须与后台「站点 URL」完全一致，含协议和末尾无斜杠，否则 QQ 会拒绝回调）。
+3. 应用审核通过后拿到 **App ID**（Client ID）和 **App Key**（Client Secret）。
+4. 后台 → 注册与集成 → 打开「QQ 登录」→ 填入 Client ID / Client Secret → 保存。
+5. 前台 `/login` 会出现「使用 QQ 登录」按钮。
+
+行为说明：
+
+- 首次 QQ 登录自动创建一个普通用户账号（用户名取自 QQ 昵称，密码为随机值，只能用 QQ 登录）。
+- 若「注册需要审核」开启，新建账号为**待审核**状态，登录后会提示等待管理员通过；老用户不受影响。
+- 若「开放用户注册」关闭，QQ 首次登录也会被拒绝（防止绕过注册开关）。
+- QQ 绑定关系、access_token 等只存服务端（`OAuthAccount` 表），不会暴露到前台；state 参数用 Redis 一次性消费防 CSRF。
 
 ## 数据备份
 
@@ -305,7 +322,7 @@ node scripts/restore.mjs <backup-file.json> --apply
 - 「前台内容」可启用通用支付/赞助二维码 `paymentQrImage` 和最多 40 字说明；已核实在 **`/support`** 展示，当前文章页没有渲染赞助码。支付由外部平台完成，本站不处理流水。
 - 支持页还读取 `supportWechatQr/supportAlipayQr`，但设置表单只暴露通用码；独立键只能经 API 配置并自行上传/验收，不存在三个上传框。
 - 维护模式需二次确认；公告、帮助入口和公开写作页开关只控制对应展示，不应被理解为任意路由都自动增加权限。
-- OAuth Client ID/Secret 等字段可保存，但当前仓库没有完整 OAuth callback 路由，保存不等于第三方登录已连通。
+- QQ 第三方登录已完整实现（授权跳转 → 回调换 token → 取资料 → 自动建号/登录）；GitHub / Google / 微信仍只预留了配置字段，尚未交付回调路由，保存不等于已连通。QQ 配置与回调地址见「第三方登录（QQ）」。
 - `autoExcerptLength`、Mermaid、PlantUML、代码行号/主题等设置字段不等于渲染已接入：自动摘要仍固定 240 字，Mermaid 仍按代码显示，代码行号/主题切换未接入实际 Markdown 渲染。
 
 ### 13. 权限矩阵

@@ -13,6 +13,7 @@ model User {
   username      String           @unique
   email         String           @unique
   passwordHash  String
+  displayName   String           @default("")
   role          String           @default("editor")
   status        String           @default("active")
   avatar        String?
@@ -28,8 +29,27 @@ model User {
   histories     ReadingHistory[]
   bio           String           @default("")
   socialLinks   String           @default("{}")
+  oauthAccounts OAuthAccount[]
 
   @@index([status, deletedAt])
+}
+
+model OAuthAccount {
+  id                String    @id @default(cuid())
+  userId            String
+  provider          String
+  providerAccountId String
+  accessToken       String?
+  refreshToken      String?
+  expiresAt         DateTime?
+  profile           String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Post {
