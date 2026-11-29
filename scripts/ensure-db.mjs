@@ -114,7 +114,7 @@ try {
   const r = await applyDdl(ddlSource, { tolerant: true });
   console.log(`[ensure-db] existing-install sync: ${r.applied} applied, ${r.skipped} existed, ${r.failed} skipped-on-error`);
   try {
-    await prisma.oauthAccount.count();
+    await prisma.oAuthAccount.count();
   } catch (verifyError) {
     console.error("[ensure-db] OAuthAccount table missing after sync:", String(verifyError?.message || verifyError).slice(0, 200));
     await prisma.$disconnect();
