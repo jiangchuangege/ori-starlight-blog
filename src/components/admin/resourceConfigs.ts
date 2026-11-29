@@ -1,4 +1,4 @@
-export const resourceSlugs = ["friend-links", "messages", "albums", "photos", "timeline", "projects", "library", "recommendations", "subscribers", "notifications", "series", "redirects", "reports", "tasks"] as const;
+export const resourceSlugs = ["friend-links", "messages", "albums", "photos", "timeline", "projects", "library", "recommendations", "subscribers", "notifications", "series", "redirects", "reports", "tasks", "comment-policy"] as const;
 export type ResourceSlug = typeof resourceSlugs[number];
 export type ResourceFieldType = "text" | "textarea" | "url" | "email" | "number" | "boolean" | "select" | "datetime" | "color" | "json" | "image" | "reference";
 export interface ResourceField {
@@ -92,6 +92,20 @@ export const resourceConfigs: Record<ResourceSlug, ResourceConfig> = {
     slug: "tasks", title: "任务与队列", itemName: "任务", description: "查看定时发布、备份、索引和文件处理任务状态与失败原因。", primaryKey: "type", statusField: "status",
     columns: [{ key: "type", label: "任务类型" }, { key: "status", label: "状态" }, { key: "attempts", label: "尝试次数" }, { key: "runAt", label: "执行时间", type: "datetime" }],
     fields: [{ key: "type", label: "任务类型", type: "text", required: true, defaultValue: "" }, { key: "status", label: "任务状态", type: "select", defaultValue: "queued", options: [{ label: "排队中", value: "queued" }, { label: "执行中", value: "running" }, { label: "已完成", value: "completed" }, { label: "失败", value: "failed" }] }, { key: "detail", label: "任务详情", type: "json", defaultValue: "{}" }, { key: "runAt", label: "执行时间", type: "datetime", defaultValue: "" }],
+  },
+  "comment-policy": {
+    slug: "comment-policy", title: "评论安全策略", itemName: "规则",
+    description: "命中规则的评论会被直接拒绝或强制进入待审核；优先级数值越小越先生效，只对非管理员提交生效。",
+    primaryKey: "name", statusField: "enabled",
+    columns: [{ key: "name", label: "规则名称" }, { key: "kind", label: "匹配方式" }, { key: "pattern", label: "匹配内容" }, { key: "action", label: "命中动作" }, { key: "hits", label: "命中次数", type: "number" }, { key: "priority", label: "优先级" }],
+    fields: [
+      { key: "name", label: "规则名称", type: "text", required: true, defaultValue: "", placeholder: "如：广告刷屏关键词" },
+      { key: "kind", label: "匹配方式", type: "select", defaultValue: "keyword", options: [{ label: "关键词包含（多个用 | 分隔）", value: "keyword" }, { label: "正则表达式", value: "regex" }] },
+      { key: "pattern", label: "匹配内容", type: "text", required: true, defaultValue: "", placeholder: "代购|加微信|返利|刷单" },
+      { key: "action", label: "命中动作", type: "select", defaultValue: "reject", options: [{ label: "直接拒绝（返回错误）", value: "reject" }, { label: "强制待审核", value: "pending" }] },
+      { key: "priority", label: "优先级", type: "number", defaultValue: 100, min: 0, max: 10000, step: 1, help: "数值越小越先生效，同类规则建议 10 / 50 / 100 分档" },
+      { key: "enabled", label: "启用此规则", type: "boolean", defaultValue: true, help: "启用后立即对新提交的评论生效" },
+    ],
   },
 };
 

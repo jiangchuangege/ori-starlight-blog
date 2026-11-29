@@ -9,6 +9,7 @@ import { assertCleanText, assertSameOrigin, enforceRateLimit, sanitizePlainText 
 import { getSetting } from "@/lib/settings";
 import { commentSchema, parse } from "@/lib/validators";
 import { assertPostReadable } from "@/lib/post-visibility";
+import { evaluateCommentRules } from "@/lib/comment-rules";
 
 const commentSubmissionSchema = commentSchema.extend({ status: z.enum(["approved", "pending"]).optional() });
 const publicCommentSelect = { id: true, postId: true, parentId: true, nickname: true, website: true, content: true, status: true, createdAt: true } satisfies Prisma.CommentSelect;
@@ -70,8 +71,15 @@ export async function POST(request: NextRequest) {
     }
     const duplicate = await prisma.comment.findFirst({ where: { postId: post.id, email: raw.email, content, deletedAt: null, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } } });
     if (duplicate) throw new ApiError(409, "相同内容已提交，请勿重复发送");
+    // 评论安全策略：管理员/编辑不受规则限制，普通访客命中后按规则拒绝或强制待审核。
+    let forcedPending = false;
+    if (!staff) {
+      const verdict = await evaluateCommentRules(`${nickname} ${content}`);
+      if (verdict.action === "reject") throw new ApiError(400, `评论包含不符合规范的内容，已被安全策略拦截：${verdict.ruleName}`);
+      if (verdict.action === "pending") forcedPending = true;
+    }
     const autoApprove = await getSetting("commentApproval") === "false";
-    const status = raw.status === "approved" && (staff || autoApprove) ? "approved" : autoApprove ? "approved" : "pending";
+    const status = forcedPending ? "pending" : raw.status === "approved" && (staff || autoApprove) ? "approved" : autoApprove ? "approved" : "pending";
     const comment = await prisma.comment.create({ data: { postId: post.id, parentId: raw.parentId || null, nickname, email: raw.email, website: raw.website || null, content, status, ip, userAgent: request.headers.get("user-agent")?.slice(0, 500) || null } });
     await writeAudit({ action: "comment.create", targetType: "Comment", targetId: comment.id, detail: { postId: post.id, status, parentId: raw.parentId }, user, request });
     if (staff) return ok(comment, { status: 201, requestId });

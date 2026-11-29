@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ resource:
 }
 export default async function GenericResourcePage({ params }: { params: Promise<{ resource: string }> }) {
   const { resource } = await params;
-  await requireRole(["subscribers", "notifications", "series", "redirects", "reports", "tasks"].includes(resource) ? "admin" : "editor");
+  await requireRole(["subscribers", "notifications", "series", "redirects", "reports", "tasks", "comment-policy"].includes(resource) ? "admin" : "editor");
   const config = getResourceConfig(resource);
   if (!config) notFound();
   return <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-white" />}><GenericResourceManager config={resourceConfigs[config.slug]} /></Suspense>;

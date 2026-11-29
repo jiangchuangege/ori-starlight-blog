@@ -4,7 +4,7 @@ import { ApiError } from "./api";
 import { randomToken, slugify } from "./utils";
 import { sanitizePlainText } from "./security";
 
-export const resourceNames = ["friend-links", "messages", "albums", "photos", "timeline", "projects", "library", "recommendations", "subscribers", "notifications", "series", "redirects", "reports", "tasks"] as const;
+export const resourceNames = ["friend-links", "messages", "albums", "photos", "timeline", "projects", "library", "recommendations", "subscribers", "notifications", "series", "redirects", "reports", "tasks", "comment-policy"] as const;
 export type ResourceName = typeof resourceNames[number];
 type Row = Record<string, unknown> & { id: string };
 type Delegate = {
@@ -16,7 +16,7 @@ type Delegate = {
   delete(args: { where: { id: string } }): Promise<Row>;
 };
 type Config = {
-  delegate: "friendLink" | "guestMessage" | "album" | "photo" | "timelineEvent" | "project" | "libraryItem" | "recommendation" | "subscriber" | "notification" | "series" | "postRedirect" | "report" | "taskRun";
+  delegate: "friendLink" | "guestMessage" | "album" | "photo" | "timelineEvent" | "project" | "libraryItem" | "recommendation" | "subscriber" | "notification" | "series" | "postRedirect" | "report" | "taskRun" | "commentRule";
   schema: z.ZodObject;
   search: string[];
   publicSelect?: string[];
@@ -102,6 +102,18 @@ const configs: Record<ResourceName, Config> = {
   tasks: {
     delegate: "taskRun", search: ["type", "status", "detail"],
     schema: z.object({ type: text(100), status: z.enum(["queued", "running", "completed", "failed"]).optional(), detail: z.string().max(20000).optional(), runAt: z.string().datetime().optional() }),
+  },
+  "comment-policy": {
+    delegate: "commentRule", search: ["name", "pattern"],
+    schema: z.object({
+      name: text(80),
+      kind: z.enum(["keyword", "regex"]).optional(),
+      pattern: text(500),
+      action: z.enum(["reject", "pending"]).optional(),
+      priority: z.number().int().min(0).max(10000).optional(),
+      enabled: z.boolean().optional(),
+    }),
+    adminSelect: ["id", "name", "kind", "pattern", "action", "priority", "enabled", "hits", "createdAt", "updatedAt"],
   },
 };
 
