@@ -107,6 +107,7 @@ node scripts/restore.mjs <backup-file.json> --apply
 ## 文档与支持
 
 - [API](docs/API.md) · [数据库](docs/DATABASE.md) · [部署](docs/DEPLOYMENT.md)
+- [配置指南（数据库 / COS 逐行说明）](docs/CONFIG.md)
 - [文件存储与对象存储（COS 开通 / 大文件直传 / CORS）](docs/STORAGE.md)
 - [备份](docs/BACKUP.md) · [安全](docs/SECURITY.md) · [测试验收](docs/TESTING.md)
 - [性能](docs/PERFORMANCE.md) · [可访问性](docs/ACCESSIBILITY.md) · [国际化](docs/I18N.md)

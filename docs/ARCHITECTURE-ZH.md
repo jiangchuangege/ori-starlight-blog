@@ -1555,6 +1555,8 @@ npx prisma db execute --url "mysql://..." --stdin   # 只执行 SQL，不返回�
 
 ### 19.1 环境变量全量清单
 
+> 逐行含义、改哪个文件、本地与线上的区别，见 **[CONFIG.md](CONFIG.md)**。下表为速查。
+
 | 变量 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | ✅ | `file:./blog.db` | 前缀决定 provider：`file:` / `postgresql://` / `mysql://` |
