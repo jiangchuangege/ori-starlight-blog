@@ -8,7 +8,7 @@ export ASSET_VERSION=$(node -e "process.stdout.write(JSON.parse(require('fs').re
 # Media only: /_assets/<version>/ is the versioned static mount.
 # Next's own /_next/static files are served by the app server and must stay unprefixed.
 export NEXT_PUBLIC_ASSET_BASE="/_assets/${ASSET_VERSION}"
-export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://37mkhyttc0sxa1bnxr8.traesite.cn}"
+export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}"
 export AUTH_SECRET="${AUTH_SECRET:-build-only-secret-not-used-by-runtime-2026}"
 # DATABASE_URL selects the provider: file: -> sqlite, postgresql:// -> pg, mysql:// -> mysql.
 export DATABASE_URL="${DATABASE_URL:-file:./blog.db}"

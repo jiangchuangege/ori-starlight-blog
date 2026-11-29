@@ -16,7 +16,6 @@ backups/
 
 deploy.secrets.sh
 
-.trae/
 *.tsbuildinfo
 prisma/runtime-schema.sql
 prisma/runtime-schema.provider

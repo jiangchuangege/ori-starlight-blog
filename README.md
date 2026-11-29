@@ -104,10 +104,6 @@ node scripts/restore.mjs <backup-file.json> --apply
 
 恢复前先校验并生成当前数据快照；生产 PostgreSQL 同时建议使用 `pg_dump`。详见 [备份恢复](docs/BACKUP.md)。
 
-## 预览与正式环境差异
-
-Trae 单进程 Node.js 托管的文件系统是临时的。若没有配置外部持久化 PostgreSQL/S3，在线预览会使用随构建发布的 SQLite 初始数据，运行期变更可能在重启后丢失；这是托管运行约束，不是本地或 Docker 的默认行为。正式内容运营请使用 Compose + PostgreSQL 或配置外部数据库。
-
 ## 文档与支持
 
 - [API](docs/API.md) · [数据库](docs/DATABASE.md) · [部署](docs/DEPLOYMENT.md)

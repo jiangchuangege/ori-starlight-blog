@@ -1,8 +1,8 @@
 # 星屿日志（Ori Starlight）· 完整架构与搭建运维文档
 
 > 版本：v1.0.0  
-> 代码位置：`c:\Users\Jiao\Documents\trae_projects\1\xiufu\temp_20261129_01`  
-> 线上地址：`https://37mkhyttc0sxa1bnxr8.traesite.cn`  
+> 代码位置：项目根目录  
+> 线上地址：`https://你的域名`  
 > 文档范围：整体架构、模块原理、数据模型、多数据库/缓存/对象存储机制、从零搭建教程、部署流程、备份恢复、故障排查
 
 > 关于图中的图表：本文所有架构图使用 Mermaid 语法。用 Typora、Obsidian、GitHub、VS Code（安装 Markdown Preview Mermaid Support 插件）打开即可渲染成图；用普通记事本打开会看到源码。
@@ -163,7 +163,7 @@ sequenceDiagram
 
 ```mermaid
 graph LR
-    U["用户浏览器"] -->|"HTTPS"| EDGE["平台接入层：域名 37mkhyttc0sxa1bnxr8.traesite.cn"]
+    U["用户浏览器"] -->|"HTTPS"| EDGE["平台接入层：站点域名"]
     EDGE -->|"assets 版本目录"| ASSET["版本化媒体挂载：图片 / 视频 / 音乐 / 图标"]
     EDGE -->|"其余请求"| APP["Next.js standalone 容器：node server.js 监听 8000"]
     APP -->|"Prisma"| MYSQL[("腾讯云 MySQL ori_blog")]
@@ -1310,7 +1310,7 @@ S3_SECRET_ACCESS_KEY=你的SecretKey
 - [ ] `npx tsc --noEmit` 通过、`next lint` 无告警
 - [ ] `npm test` 全绿
 - [ ] `.env` / `.env.example` **不能**出现在部署源（平台判定 HIGH_RISK_FILE 直接拒绝）
-- [ ] 单文件 ≤ 10MB（`public/videos/bg.mp4` 这类大文件只放 `__trae_deploy_assets__`）
+- [ ] 单文件 ≤ 10MB（`public/videos/bg.mp4` 这类大文件只放平台的版本化资产目录）
 - [ ] `build.sh` / `run.sh` 必须是 **LF** 换行
 - [ ] 生成了**全新的** `assets-version.json`（复用旧版本会 SERVICE_993511）
 - [ ] `execution_config.json` 只含允许的运行时键
@@ -1333,7 +1333,7 @@ S3_SECRET_ACCESS_KEY=你的SecretKey
 ### 15.3 部署命令
 
 ```powershell
-$exe = 'C:\Users\Jiao\.trae-cn\plugins\trae-remote-official\deployment\0.0.53\skills\deployment\bin\win32-x64\trae-deploy.exe'
+$exe = '<部署命令行工具路径>'   # 平台提供的部署 CLI
 
 # 1) 生成新资产版本并改写 execution_config（每次部署都必须换）
 $v = [guid]::NewGuid().ToString('N')
