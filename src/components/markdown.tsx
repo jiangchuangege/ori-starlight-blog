@@ -9,6 +9,7 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { headingId } from "./markdown-utils";
+import { MermaidBlock } from "./mermaid-block";
 import { PostGalleryBlock, type GalleryImage } from "./post-gallery-block";
 
 type GalleryRow = { images: string; title?: string | null };
@@ -52,6 +53,9 @@ export function Markdown({ content, fontSize = 16, galleries = [] }: { content: 
     img: ({ src = "", alt = "", ...props }) => typeof src === "string" ? <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={src} alt={alt} loading="lazy" onClick={() => setImage(src)} {...props} /></> : null,
     code: ({ className, children, ...props }) => {
       const cls = typeof className === "string" ? className : "";
+      if (cls.includes("language-mermaid")) {
+        return <MermaidBlock chart={textOf(children).trim()} />;
+      }
       if (cls.includes("language-gallery")) {
         const body = textOf(children).trim();
         let index = -1;
@@ -75,7 +79,8 @@ export function Markdown({ content, fontSize = 16, galleries = [] }: { content: 
       const child = Array.isArray(children) ? children[0] : children;
       const childProps = isValidElement(child) ? (child.props as { className?: unknown }) : null;
       const isGallery = Boolean(childProps && typeof childProps.className === "string" && childProps.className.includes("language-gallery"));
-      if (isGallery) return <>{child}</>;
+      const isMermaid = isValidElement(child) && child.type === MermaidBlock;
+      if (isGallery || isMermaid) return <>{child}</>;
       return <div className="group relative"><button onClick={async (event) => { const code = event.currentTarget.parentElement?.querySelector("code")?.textContent || ""; await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1600); }} className="absolute right-3 top-3 z-10 rounded-lg border border-white/10 bg-white/5 p-2 text-white/45 opacity-0 transition hover:text-white group-hover:opacity-100 focus:opacity-100" aria-label="复制代码">{copied ? <Check size={14} className="text-emerald-300" /> : <Copy size={14} />}</button><pre {...props}>{children}</pre></div>;
     },
   };

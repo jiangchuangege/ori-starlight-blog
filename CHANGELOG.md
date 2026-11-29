@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+
+- Markdown 渲染支持 **Mermaid**：文章中的 ` ```mermaid ` 代码块会在客户端动态加载并渲染为 SVG 架构图/流程图，修复架构图显示为原始代码的问题；仅在出现 mermaid 图时才加载依赖，不影响首屏；渲染失败时回退显示源码。
+
 ## 1.1.0 - 2026-11-30
 
 ### Added
