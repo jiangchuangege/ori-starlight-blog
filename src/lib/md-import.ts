@@ -94,13 +94,39 @@ function asString(value: unknown): string {
   return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : "";
 }
 
+/**
+ * 解析文章标题，按优先级回退：
+ *   1. frontmatter 中的 title 字段
+ *   2. 正文开头的第一个 # 一级标题（同时从正文中移除该行及紧随空行，避免正文重复渲染标题）
+ *   3. 文件名（去掉 .md / .markdown 扩展名）
+ * 返回 title 与（可能已移除标题行的）content。
+ */
+export function resolveTitle(parsed: ParsedFile): { title: string; content: string } {
+  const fmTitle = asString(parsed.data.title).trim();
+  if (fmTitle) return { title: fmTitle, content: parsed.content };
+
+  // 匹配正文开头的 ATX 一级标题：允许前导空行，标题文本后可带闭合 #
+  const heading = parsed.content.match(/^(?:\r?\n)*#\s+(.+?)\s*#*\s*(?:\r?\n|$)/);
+  if (heading) {
+    const title = heading[1].trim();
+    const start = parsed.content.indexOf(heading[0]);
+    const after = parsed.content.slice(start + heading[0].length);
+    // 移除标题行后紧随的空行，避免正文开头留下大块空白
+    const content = parsed.content.slice(0, start) + after.replace(/^\r?\n+/, "");
+    return { title, content };
+  }
+
+  const title = parsed.fileName.replace(/\.(md|markdown)$/i, "").trim();
+  return { title, content: parsed.content };
+}
+
 export function validateParsed(parsed: ParsedFile): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const { data, content, fileName } = parsed;
   const raw = parsed.raw.replace(/^\uFEFF/, "");
   if (/^---\r?\n/.test(raw) && !/^---\r?\n[\s\S]*?\r?\n---\r?\n?/.test(raw)) errors.push("frontmatter 格式错误：缺少结束的 --- 分隔线");
-  const title = asString(data.title).trim();
+  const { title } = resolveTitle(parsed);
   if (!title) errors.push("title 字段缺失或为空（文章标题必填）");
   else if (title.length > 120) errors.push("title 不能超过 120 个字符");
   const slug = asString(data.slug).trim();
@@ -192,9 +218,9 @@ async function importOne(db: Db, parsed: ParsedFile, options: ImportOptions, act
     if (errors.length) { result.errors.push(...errors); return result; }
 
     const data = parsed.data;
-    const title = asString(data.title).trim();
+    const { title, content: normalizedContent } = resolveTitle(parsed);
     const originalSlug = slugify(asString(data.slug).trim() || title);
-    const content = parsed.content.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    const content = normalizedContent.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
     const tags = [...asStringArray(data.tags), ...(options.appendTagIds || [])];
     const categories = asStringArray(data.categories);
     const cover = asString(data.cover) || null;

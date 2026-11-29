@@ -281,9 +281,9 @@ export const mdImport: HelpSection = {
   intro: "入口：/admin/posts → 导入 MD。此入口与“外部平台导入”是两套流程。",
   items: [
     { title: "文件与限制", body: "支持 .md/.markdown 点选多文件或拖拽，单次最多 20 个、单个不超过 2MB、本批文件总计不超过 20MB；同名同大小同修改时间会合并，超出 20 个的客户端列表会截断。服务端再次校验数量、扩展名、单文件和总大小。" },
-    { title: "frontmatter 格式", body: "仅支持文件开头 --- 包裹的轻量 YAML 子集：标量、行内数组 [a,b]、块级 - 列表、true/false 与整数；不是完整 YAML。没有 frontmatter 时 data 为空，而 title 必填，所以会失败。BOM 会去除，正文换行统一为 LF。" },
-    { title: "字段", body: "支持 title（必填）、slug、date、tags、categories、cover、excerpt、seoTitle、seoDescription、pinned、draft。tags/categories 可数组或逗号字符串；只使用第一个分类。slug 不规范会警告并转换，tags 超过 30 截取。" },
-    { title: "校验规则", body: "title 或正文为空、date 非法、tags/categories 类型不符、摘要超过 500、cover 不是站内绝对路径或 HTTP(S) URL、扩展名错误都会使该文件失败。标题 120 字、Slug 160、SEO 100/300、正文 2,000,000 字符等限制也在预览中校验；正文相对图片路径和缺少 alt 会警告。" },
+    { title: "frontmatter 格式", body: "仅支持文件开头 --- 包裹的轻量 YAML 子集：标量、行内数组 [a,b]、块级 - 列表、true/false 与整数；不是完整 YAML。没有 frontmatter 时 data 为空。BOM 会去除，正文换行统一为 LF。" },
+    { title: "字段", body: "支持 title、slug、date、tags、categories、cover、excerpt、seoTitle、seoDescription、pinned、draft。title 可省略：省略时依次回退到正文开头的第一个 # 一级标题（该标题行会从正文中移除，避免与文章标题重复渲染），再回退到文件名（去掉 .md 扩展名）。tags/categories 可数组或逗号字符串；只使用第一个分类。slug 不规范会警告并转换，tags 超过 30 截取。" },
+    { title: "校验规则", body: "正文为空、date 非法、tags/categories 类型不符、摘要超过 500、cover 不是站内绝对路径或 HTTP(S) URL、扩展名错误都会使该文件失败。标题 120 字、Slug 160、SEO 100/300、正文 2,000,000 字符等限制也在预览中校验；正文相对图片路径和缺少 alt 会警告。" },
     { title: "date、发布与定时", body: "date 校验通过后会写入 publishedAt；定时时间来自界面的 scheduledAt，而不是 date。admin 可选草稿、直接发布或定时发布，定时必须晚于当前且不能与立即发布同时选择。draft:true 优先级最高，会强制草稿；editor 界面和服务端都只允许导入草稿。" },
     { title: "分类标签与封面", body: "标签和第一个分类不存在会按名称自动创建并警告；追加标签输入的是名称（虽然请求字段名为 appendTagIds），不是现有标签 ID。目标分类下拉优先于 frontmatter。封面 URL 只保存引用，不下载。" },
     { title: "正文图片", body: "相对路径和外链图片都仅作为 Markdown 文本保留，不自动上传/转存；没有“本地图片自动识别并补 alt”流程。导入后应逐一检查并替换失效地址。" },
@@ -299,7 +299,7 @@ export const mdImportErrors: HelpSection = {
   title: "导入错误与重试",
   items: [
     { title: "整批请求被拒绝", body: "无文件、超过 20 个/单文件 2MB/总量 20MB、扩展名错误、外部文件为空、JSON/参数非法会在写入前返回 400/413；先修正文件与选项。" },
-    { title: "MD 预览失败", body: "title/正文缺失、date 或定时时间非法、摘要/SEO 过长、cover/标签类型错误、权限不足等显示在对应文件行。dryRun 不写数据；存在失败项时确认按钮不可用，修正文件或选项后重新预览。" },
+    { title: "MD 预览失败", body: "正文缺失、date 或定时时间非法、摘要/SEO 过长、cover/标签类型错误、权限不足等显示在对应文件行。dryRun 不写数据；存在失败项时确认按钮不可用，修正文件或选项后重新预览。" },
     { title: "MD 正式导入回滚", body: "确认后任何文件在二次校验、数据库写入或权限检查中失败，本批新建、覆盖、历史版本、重定向、自动创建标签/分类全部回滚。结果可能把预览时可执行的行标为“同批次存在失败项，事务已回滚”，这不表示该行已部分写入。" },
     { title: "外部格式错误", body: "WordPress 非 rss/channel、DOCTYPE/ENTITY、非法 XML 字符/实体/嵌套，Ghost 无 posts 数组或 JSON 错误，扩展名与手选来源不符，都会明确拒绝。单次最多 500 篇。外部平台每次确认的选区与 MD 一样使用全批次事务。" },
     { title: "重试与覆盖", body: "MD 预览失败需修正后重新预览，正式失败可依据回滚结果重试，重试批次仍是全量事务。外部导入也可只重试失败 key，重试是新的独立事务；overwrite 前始终核对目标，editor 不能覆盖他人文章。" },
